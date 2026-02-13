@@ -8,9 +8,9 @@ kafka:
   # SCRAM authentication
   scram:
     enabled: true
-    bootstrapServer: "kafka-cluster-kafka-bootstrap.strimzi.svc:9092"
+    bootstrapServer: "kafka-cluster-ka..."
     username: "client-01"
-    password: "elQUahucMJLpxkRJlhC2MvfjfedTBSmj"
+    password: "pw"
   
   oauth:
     enabled: false
