@@ -1,0 +1,8 @@
+# Helm template test outputs
+*.tgz
+.helmignore
+
+# Temporary files
+*.tmp
+*.swp
+*~

@@ -1,0 +1,11 @@
+apiVersion: v2
+name: kafka-perf-test
+description: A Helm chart for Kafka performance testing and debugging with SCRAM authentication
+type: application
+version: 0.1.0
+appVersion: "3.9.0"
+keywords:
+  - kafka
+  - performance
+  - testing
+  - debug

@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kafka-client-config
+  namespace: {{ .Release.Namespace }}
+data:
+  client.properties: |
+    bootstrap.servers={{ .Values.kafka.scram.bootstrapServer }}
+    security.protocol={{ .Values.kafka.security.protocol }}
+    sasl.mechanism=SCRAM-SHA-512
+    sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required \
+      username="{{ .Values.kafka.scram.username }}" \
+      password="{{ .Values.kafka.scram.password }}";
+    {{- if .Values.truststore.enabled }}
+    ssl.truststore.location=/etc/kafka-config/truststore/{{ .Values.truststore.filename }}
+    ssl.truststore.password={{ .Values.truststore.password }}
+    {{- end }} 

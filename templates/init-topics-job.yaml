@@ -1,0 +1,148 @@
+{{- if eq .Values.container.mode "perftest" }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.deployment.name }}-init-topics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- range $key, $value := .Values.deployment.labels }}
+    {{ $key }}: {{ $value }}
+    {{- end }}
+    job-type: init-topics
+  annotations:
+    "helm.sh/hook-delete-policy": hook-succeeded
+spec:
+  template:
+    metadata:
+      labels:
+        {{- range $key, $value := .Values.deployment.labels }}
+        {{ $key }}: {{ $value }}
+        {{- end }}
+        job-type: init-topics
+    spec:
+      volumes:
+        - name: kafka-client-config
+          configMap:
+            name: kafka-client-config
+            defaultMode: 420
+        {{- if .Values.truststore.enabled }}
+        - name: kafka-truststore
+          secret:
+            secretName: {{ .Values.truststore.secretName }}
+            defaultMode: 420
+        {{- end }}
+      containers:
+        - name: {{ .Values.deployment.name }}-init-topics
+          image: {{ .Values.container.image }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - |
+              echo "========================================="
+              echo "Kafka Topic Initialization Job"
+              echo "========================================="
+              echo "Creating {{ .Values.perfTest.totalTopics }} topics for realistic load simulation"
+              echo "Topics 0-{{ sub .Values.perfTest.activeTopics 1 }}: Will receive traffic"
+              echo "Topics {{ .Values.perfTest.activeTopics }}-{{ sub .Values.perfTest.totalTopics 1 }}: Will remain idle (realistic)"
+              echo ""
+              
+              BOOTSTRAP_SERVER="{{ include "kafka-debug-container.bootstrapServer" . }}"
+              BASE_TOPIC="{{ .Values.perfTest.baseTopicName }}"
+              TOTAL_TOPICS={{ .Values.perfTest.totalTopics }}
+              PARTITIONS={{ .Values.perfTest.topicPartitions }}
+              REPLICATION_FACTOR={{ .Values.perfTest.topicReplicationFactor }}
+              
+              echo "Configuration:"
+              echo "  Bootstrap Server: $BOOTSTRAP_SERVER"
+              echo "  Base Topic Name: $BASE_TOPIC"
+              echo "  Partitions: $PARTITIONS"
+              echo "  Replication Factor: $REPLICATION_FACTOR"
+              echo ""
+              
+              # Create all 116 topics
+              CREATED=0
+              SKIPPED=0
+              FAILED=0
+              
+              for i in $(seq 0 $((TOTAL_TOPICS - 1))); do
+                TOPIC_NAME="${BASE_TOPIC}-${i}"
+                
+                # Check if topic already exists
+                if /opt/kafka/bin/kafka-topics.sh \
+                  --bootstrap-server "$BOOTSTRAP_SERVER" \
+                  --command-config /etc/kafka-config/client.properties \
+                  --list | grep -q "^${TOPIC_NAME}$"; then
+                  
+                  echo "[$((i+1))/$TOTAL_TOPICS] Topic $TOPIC_NAME already exists, skipping..."
+                  SKIPPED=$((SKIPPED + 1))
+                else
+                  echo "[$((i+1))/$TOTAL_TOPICS] Creating topic: $TOPIC_NAME"
+                  
+                  if /opt/kafka/bin/kafka-topics.sh \
+                    --bootstrap-server "$BOOTSTRAP_SERVER" \
+                    --command-config /etc/kafka-config/client.properties \
+                    --create \
+                    --topic "$TOPIC_NAME" \
+                    --partitions $PARTITIONS \
+                    --replication-factor $REPLICATION_FACTOR \
+                    --if-not-exists > /dev/null 2>&1; then
+                    
+                    CREATED=$((CREATED + 1))
+                  else
+                    echo "  ERROR: Failed to create topic $TOPIC_NAME"
+                    FAILED=$((FAILED + 1))
+                  fi
+                fi
+                
+                # Brief pause to avoid overwhelming the broker
+                if [ $((i % 10)) -eq 9 ]; then
+                  sleep 1
+                fi
+              done
+              
+              echo ""
+              echo "========================================="
+              echo "Topic Creation Summary"
+              echo "========================================="
+              echo "Created: $CREATED topics"
+              echo "Skipped (already exist): $SKIPPED topics"
+              echo "Failed: $FAILED topics"
+              echo "Total: $TOTAL_TOPICS topics"
+              echo ""
+              
+              if [ $FAILED -gt 0 ]; then
+                echo "WARNING: Some topics failed to create!"
+                exit 1
+              fi
+              
+              echo "Topic initialization completed successfully!"
+              echo "Performance tests can now begin..."
+          resources:
+            limits:
+              cpu: "500m"
+              memory: "1G"
+            requests:
+              cpu: "200m"
+              memory: "512M"
+          volumeMounts:
+            - name: kafka-client-config
+              readOnly: true
+              mountPath: /etc/kafka-config
+            {{- if .Values.truststore.enabled }}
+            - name: kafka-truststore
+              readOnly: true
+              mountPath: /etc/kafka-config/truststore
+            {{- end }}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      restartPolicy: Never
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst
+      securityContext: {}
+      schedulerName: default-scheduler
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600  # Clean up after 10 minutes
+{{- end }}
+

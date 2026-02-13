@@ -1,0 +1,330 @@
+{{- if eq .Values.container.mode "perftest" }}
+{{- if gt (.Values.perfTest.producerReplicas | int) 0 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.deployment.name }}-producer
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- range $key, $value := .Values.deployment.labels }}
+    {{ $key }}: {{ $value }}
+    {{- end }}
+    job-type: perftest-producer
+spec:
+  # Run producer jobs in parallel for realistic distributed load
+  parallelism: {{ .Values.perfTest.producerReplicas }}
+  completions: {{ .Values.perfTest.producerReplicas }}
+  template:
+    metadata:
+      labels:
+        {{- range $key, $value := .Values.deployment.labels }}
+        {{ $key }}: {{ $value }}
+        {{- end }}
+        job-type: perftest-producer
+    spec:
+      volumes:
+        - name: kafka-client-config
+          configMap:
+            name: kafka-client-config
+            defaultMode: 420
+        {{- if .Values.truststore.enabled }}
+        - name: kafka-truststore
+          secret:
+            secretName: {{ .Values.truststore.secretName }}
+            defaultMode: 420
+        {{- end }}
+      containers:
+        - name: {{ .Values.deployment.name }}-producer
+          image: {{ .Values.container.image }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - |
+              # Add random startup delay (0-5 minutes) for realistic load distribution
+              RANDOM_DELAY=$((RANDOM % 300))
+              echo "Waiting ${RANDOM_DELAY} seconds before starting (realistic startup simulation)..."
+              sleep $RANDOM_DELAY
+              
+              echo "========================================="
+              echo "Kafka Producer Performance Test"
+              echo "Realistic Load Profile - Production Simulation"
+              echo "========================================="
+              
+              # Randomly pick one of the 21 active topics
+              ACTIVE_TOPIC_INDEX=$((RANDOM % {{ .Values.perfTest.activeTopics }}))
+              BASE_TOPIC="{{ .Values.perfTest.baseTopicName }}"
+              TOPIC_NAME="${BASE_TOPIC}-${ACTIVE_TOPIC_INDEX}"
+              BOOTSTRAP_SERVER="{{ include "kafka-debug-container.bootstrapServer" . }}"
+              
+              # Determine category and parameters based on topic index
+              # Large: 0-2, Medium: 3-10, Small: 11-20
+              if [ $ACTIVE_TOPIC_INDEX -lt {{ .Values.perfTest.topicCategories.large.count }} ]; then
+                # Large topic category (0-2)
+                CATEGORY="LARGE"
+                MSG_SIZE_MIN={{ index .Values.perfTest.topicCategories.large.messageSize 0 }}
+                MSG_SIZE_MAX={{ index .Values.perfTest.topicCategories.large.messageSize 1 }}
+                MSG_SIZE_RANGE=$((MSG_SIZE_MAX - MSG_SIZE_MIN))
+                MSG_SIZE=$((MSG_SIZE_MIN + RANDOM % MSG_SIZE_RANGE + 1))
+                
+                # Convert from scientific notation if needed
+                NUM_RECORDS_MIN=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.large.messagesPerProducer 0 }})
+                NUM_RECORDS_MAX=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.large.messagesPerProducer 1 }})
+                NUM_RECORDS_RANGE=$((NUM_RECORDS_MAX - NUM_RECORDS_MIN))
+                # Use smaller random range for large numbers
+                RAND_PERCENT=$((RANDOM % 100))
+                NUM_RECORDS=$((NUM_RECORDS_MIN + NUM_RECORDS_RANGE * RAND_PERCENT / 100))
+                
+                THROUGHPUT={{ .Values.perfTest.topicCategories.large.throughput }}
+              elif [ $ACTIVE_TOPIC_INDEX -lt $(({{ .Values.perfTest.topicCategories.large.count }} + {{ .Values.perfTest.topicCategories.medium.count }})) ]; then
+                # Medium topic category (3-10)
+                CATEGORY="MEDIUM"
+                MSG_SIZE_MIN={{ index .Values.perfTest.topicCategories.medium.messageSize 0 }}
+                MSG_SIZE_MAX={{ index .Values.perfTest.topicCategories.medium.messageSize 1 }}
+                MSG_SIZE_RANGE=$((MSG_SIZE_MAX - MSG_SIZE_MIN))
+                MSG_SIZE=$((MSG_SIZE_MIN + RANDOM % MSG_SIZE_RANGE + 1))
+                
+                # Convert from scientific notation if needed
+                NUM_RECORDS_MIN=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.medium.messagesPerProducer 0 }})
+                NUM_RECORDS_MAX=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.medium.messagesPerProducer 1 }})
+                NUM_RECORDS_RANGE=$((NUM_RECORDS_MAX - NUM_RECORDS_MIN))
+                # Use smaller random range for large numbers
+                RAND_PERCENT=$((RANDOM % 100))
+                NUM_RECORDS=$((NUM_RECORDS_MIN + NUM_RECORDS_RANGE * RAND_PERCENT / 100))
+                
+                THROUGHPUT={{ .Values.perfTest.topicCategories.medium.throughput }}
+              else
+                # Small topic category (11-20)
+                CATEGORY="SMALL"
+                MSG_SIZE_MIN={{ index .Values.perfTest.topicCategories.small.messageSize 0 }}
+                MSG_SIZE_MAX={{ index .Values.perfTest.topicCategories.small.messageSize 1 }}
+                MSG_SIZE_RANGE=$((MSG_SIZE_MAX - MSG_SIZE_MIN))
+                MSG_SIZE=$((MSG_SIZE_MIN + RANDOM % MSG_SIZE_RANGE + 1))
+                
+                # Convert from scientific notation if needed
+                NUM_RECORDS_MIN=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.small.messagesPerProducer 0 }})
+                NUM_RECORDS_MAX=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.small.messagesPerProducer 1 }})
+                NUM_RECORDS_RANGE=$((NUM_RECORDS_MAX - NUM_RECORDS_MIN))
+                # Use smaller random range for large numbers
+                RAND_PERCENT=$((RANDOM % 100))
+                NUM_RECORDS=$((NUM_RECORDS_MIN + NUM_RECORDS_RANGE * RAND_PERCENT / 100))
+                
+                THROUGHPUT={{ .Values.perfTest.topicCategories.small.throughput }}
+              fi
+              
+              # Validate calculations
+              if [ -z "$NUM_RECORDS" ] || [ "$NUM_RECORDS" -le 0 ]; then
+                echo "ERROR: NUM_RECORDS calculation failed: $NUM_RECORDS"
+                echo "MIN=$NUM_RECORDS_MIN, MAX=$NUM_RECORDS_MAX, RANGE=$NUM_RECORDS_RANGE, PERCENT=$RAND_PERCENT"
+                exit 1
+              fi
+              
+              if [ -z "$MSG_SIZE" ] || [ "$MSG_SIZE" -le 0 ]; then
+                echo "ERROR: MSG_SIZE calculation failed: $MSG_SIZE"
+                exit 1
+              fi
+              
+              # Calculate expected duration
+              DURATION_SEC=$((NUM_RECORDS / THROUGHPUT))
+              DURATION_MIN=$((DURATION_SEC / 60))
+              
+              echo "Producer Configuration:"
+              echo "  Topic: $TOPIC_NAME (Index: $ACTIVE_TOPIC_INDEX)"
+              echo "  Category: $CATEGORY"
+              echo "  Message Size: $MSG_SIZE bytes"
+              echo "  Number of Records: $NUM_RECORDS"
+              echo "  Throughput: $THROUGHPUT msgs/sec"
+              echo "  Expected Duration: ~${DURATION_MIN} minutes"
+              echo "  Bootstrap Server: $BOOTSTRAP_SERVER"
+              echo ""
+              
+              # Topic should already exist from init job, but verify
+              echo "Verifying topic exists..."
+              if ! /opt/kafka/bin/kafka-topics.sh \
+                --bootstrap-server "$BOOTSTRAP_SERVER" \
+                --command-config /etc/kafka-config/client.properties \
+                --list | grep -q "^${TOPIC_NAME}$"; then
+                echo "WARNING: Topic $TOPIC_NAME not found! Init job may have failed."
+                echo "Attempting to create topic..."
+                /opt/kafka/bin/kafka-topics.sh \
+                  --bootstrap-server "$BOOTSTRAP_SERVER" \
+                  --command-config /etc/kafka-config/client.properties \
+                  --create \
+                  --topic "$TOPIC_NAME" \
+                  --partitions {{ .Values.perfTest.topicPartitions }} \
+                  --replication-factor {{ .Values.perfTest.topicReplicationFactor }} \
+                  --if-not-exists
+              fi
+              
+              echo "Starting producer test..."
+              echo "========================================="
+              
+              /opt/kafka/bin/kafka-producer-perf-test.sh \
+                --topic "$TOPIC_NAME" \
+                --num-records $NUM_RECORDS \
+                --record-size $MSG_SIZE \
+                --throughput $THROUGHPUT \
+                --producer-props bootstrap.servers="$BOOTSTRAP_SERVER" {{ .Values.perfTest.producer.additionalProps }} \
+                --producer.config /etc/kafka-config/client.properties
+              
+              echo ""
+              echo "========================================="
+              echo "Performance test completed successfully!"
+              echo "Topic: $TOPIC_NAME"
+              echo "Category: $CATEGORY"
+              echo "Records Produced: $NUM_RECORDS"
+              echo "========================================="
+          resources:
+            {{- toYaml .Values.container.resources | nindent 12 }}
+          volumeMounts:
+            - name: kafka-client-config
+              readOnly: true
+              mountPath: /etc/kafka-config
+            {{- if .Values.truststore.enabled }}
+            - name: kafka-truststore
+              readOnly: true
+              mountPath: /etc/kafka-config/truststore
+            {{- end }}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      restartPolicy: Never
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst
+      securityContext: {}
+      schedulerName: default-scheduler
+  # Keep completed jobs for 1 hour for log inspection
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 2
+{{- end }}
+{{- if gt (.Values.perfTest.consumerReplicas | int) 0 }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.deployment.name }}-consumer
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- range $key, $value := .Values.deployment.labels }}
+    {{ $key }}: {{ $value }}
+    {{- end }}
+    job-type: perftest-consumer
+spec:
+  # Run consumer jobs in parallel for realistic distributed load
+  parallelism: {{ .Values.perfTest.consumerReplicas }}
+  completions: {{ .Values.perfTest.consumerReplicas }}
+  template:
+    metadata:
+      labels:
+        {{- range $key, $value := .Values.deployment.labels }}
+        {{ $key }}: {{ $value }}
+        {{- end }}
+        job-type: perftest-consumer
+    spec:
+      volumes:
+        - name: kafka-client-config
+          configMap:
+            name: kafka-client-config
+            defaultMode: 420
+        {{- if .Values.truststore.enabled }}
+        - name: kafka-truststore
+          secret:
+            secretName: {{ .Values.truststore.secretName }}
+            defaultMode: 420
+        {{- end }}
+      containers:
+        - name: {{ .Values.deployment.name }}-consumer
+          image: {{ .Values.container.image }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - |
+              # Add random startup delay (5-10 minutes) to ensure producers create topics first
+              # This prevents UNKNOWN_TOPIC_OR_PARTITION errors from race conditions
+              RANDOM_DELAY=$((300 + RANDOM % 300))
+              echo "Waiting ${RANDOM_DELAY} seconds before starting (consumer delay to allow topic creation)..."
+              sleep $RANDOM_DELAY
+              
+              echo "========================================="
+              echo "Kafka Consumer Performance Test"
+              echo "Realistic Load Profile - Production Simulation"
+              echo "========================================="
+              
+              # Randomly pick one of the 21 active topics (matching producer distribution)
+              ACTIVE_TOPIC_INDEX=$((RANDOM % {{ .Values.perfTest.activeTopics }}))
+              BASE_TOPIC="{{ .Values.perfTest.baseTopicName }}"
+              TOPIC_NAME="${BASE_TOPIC}-${ACTIVE_TOPIC_INDEX}"
+              BOOTSTRAP_SERVER="{{ include "kafka-debug-container.bootstrapServer" . }}"
+              CONSUMER_GROUP="perf-test-consumer-$(hostname)"
+              
+              # Determine category based on topic index (same logic as producer)
+              if [ $ACTIVE_TOPIC_INDEX -lt {{ .Values.perfTest.topicCategories.large.count }} ]; then
+                CATEGORY="LARGE"
+              elif [ $ACTIVE_TOPIC_INDEX -lt $(({{ .Values.perfTest.topicCategories.large.count }} + {{ .Values.perfTest.topicCategories.medium.count }})) ]; then
+                CATEGORY="MEDIUM"
+              else
+                CATEGORY="SMALL"
+              fi
+              
+              echo "Consumer Configuration:"
+              echo "  Topic: $TOPIC_NAME (Index: $ACTIVE_TOPIC_INDEX)"
+              echo "  Category: $CATEGORY"
+              echo "  Consumer Group: $CONSUMER_GROUP (unique per pod)"
+              echo "  Bootstrap Server: $BOOTSTRAP_SERVER"
+              echo ""
+              
+              # Verify topic exists
+              echo "Verifying topic exists..."
+              if ! /opt/kafka/bin/kafka-topics.sh \
+                --bootstrap-server "$BOOTSTRAP_SERVER" \
+                --command-config /etc/kafka-config/client.properties \
+                --list | grep -q "^${TOPIC_NAME}$"; then
+                echo "ERROR: Topic $TOPIC_NAME not found!"
+                echo "Producers may not have started yet, or init job failed."
+                exit 1
+              fi
+              
+              echo "Topic found. Starting consumer test..."
+              echo "Note: Consumer will read all available messages from topic"
+              echo "========================================="
+              
+              # Use timeout to prevent indefinite consumption
+              # Consume for maximum 30 minutes or until all messages are consumed
+              timeout 1800 /opt/kafka/bin/kafka-consumer-perf-test.sh \
+                --topic "$TOPIC_NAME" \
+                --messages {{ .Values.perfTest.consumer.messages }} \
+                --bootstrap-server "$BOOTSTRAP_SERVER" \
+                --group "$CONSUMER_GROUP" \
+                --consumer.config /etc/kafka-config/client.properties \
+                {{ .Values.perfTest.consumer.additionalProps }} || true
+              
+              echo ""
+              echo "========================================="
+              echo "Consumer test completed!"
+              echo "Topic: $TOPIC_NAME"
+              echo "Category: $CATEGORY"
+              echo "========================================="
+          resources:
+            {{- toYaml .Values.container.resources | nindent 12 }}
+          volumeMounts:
+            - name: kafka-client-config
+              readOnly: true
+              mountPath: /etc/kafka-config
+            {{- if .Values.truststore.enabled }}
+            - name: kafka-truststore
+              readOnly: true
+              mountPath: /etc/kafka-config/truststore
+            {{- end }}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      restartPolicy: Never
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst
+      securityContext: {}
+      schedulerName: default-scheduler
+  # Keep completed jobs for 1 hour for log inspection
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 2
+{{- end }}
+{{- end }}

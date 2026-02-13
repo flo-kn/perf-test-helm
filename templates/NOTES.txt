@@ -1,0 +1,96 @@
+1. Your Kafka {{ if eq .Values.container.mode "perftest" }}performance test{{ else }}debug{{ end }} container has been deployed in namespace: {{ .Release.Namespace }}
+   Mode: {{ .Values.container.mode }}
+   {{- if eq .Values.container.mode "perftest" }}
+   Producer Replicas: {{ .Values.perfTest.producerReplicas }}
+   Consumer Replicas: {{ .Values.perfTest.consumerReplicas }}
+   Total Topics: {{ .Values.perfTest.totalTopics }} ({{ .Values.perfTest.activeTopics }} active, {{ sub .Values.perfTest.totalTopics .Values.perfTest.activeTopics }} idle)
+   CPU limit per client: {{ .Values.container.resources.limits.cpu }} 
+   {{- else }}
+   Replicas: {{ .Values.deployment.replicas }}
+   {{- end }}
+
+{{- if eq .Values.container.mode "perftest" }}
+2. Load Profile Performance Test (Running as Kubernetes Jobs):
+   
+   TOPIC DISTRIBUTION:
+   - Total Topics Created: {{ .Values.perfTest.totalTopics }}
+   - Active Topics (with traffic): {{ .Values.perfTest.activeTopics }}
+   - Idle Topics (no traffic): {{ sub .Values.perfTest.totalTopics .Values.perfTest.activeTopics }}
+   - Topic Name Pattern: {{ .Values.perfTest.baseTopicName }}-0 through {{ .Values.perfTest.baseTopicName }}-{{ sub .Values.perfTest.totalTopics 1 }}
+   
+   TOPIC CATEGORIES (Based on Production Data):
+   - LARGE ({{ .Values.perfTest.baseTopicName }}-0 to -{{ sub .Values.perfTest.topicCategories.large.count 1 }}):
+     * {{ .Values.perfTest.topicCategories.large.count }} topics
+     * Message Size: {{ index .Values.perfTest.topicCategories.large.messageSize 0 }}-{{ index .Values.perfTest.topicCategories.large.messageSize 1 }} bytes ({{ div (index .Values.perfTest.topicCategories.large.messageSize 0) 1024 }}-{{ div (index .Values.perfTest.topicCategories.large.messageSize 1) 1024 }} KB)
+     * Throughput: {{ .Values.perfTest.topicCategories.large.throughput }} msgs/sec
+   
+   - MEDIUM ({{ .Values.perfTest.baseTopicName }}-{{ .Values.perfTest.topicCategories.large.count }} to -{{ sub (add .Values.perfTest.topicCategories.large.count .Values.perfTest.topicCategories.medium.count) 1 }}):
+     * {{ .Values.perfTest.topicCategories.medium.count }} topics
+     * Message Size: {{ index .Values.perfTest.topicCategories.medium.messageSize 0 }}-{{ index .Values.perfTest.topicCategories.medium.messageSize 1 }} bytes ({{ div (index .Values.perfTest.topicCategories.medium.messageSize 0) 1024 }}-{{ div (index .Values.perfTest.topicCategories.medium.messageSize 1) 1024 }} KB)
+     * Throughput: {{ .Values.perfTest.topicCategories.medium.throughput }} msgs/sec
+   
+   - SMALL ({{ .Values.perfTest.baseTopicName }}-{{ add .Values.perfTest.topicCategories.large.count .Values.perfTest.topicCategories.medium.count }} to -{{ sub .Values.perfTest.activeTopics 1 }}):
+     * {{ .Values.perfTest.topicCategories.small.count }} topics
+     * Message Size: {{ index .Values.perfTest.topicCategories.small.messageSize 0 }}-{{ index .Values.perfTest.topicCategories.small.messageSize 1 }} bytes
+     * Throughput: {{ .Values.perfTest.topicCategories.small.throughput }} msgs/sec
+   
+   WORKLOAD SIMULATION:
+   - Producers: {{ .Values.perfTest.producerReplicas }} (randomly assigned to {{ .Values.perfTest.activeTopics }} active topics)
+   - Consumers: {{ .Values.perfTest.consumerReplicas }} (randomly assigned to {{ .Values.perfTest.activeTopics }} active topics)
+   - Producer Startup: 0-5 minutes (randomized)
+   - Consumer Startup: 5-10 minutes (randomized, prevents race conditions)
+   - Each producer/consumer gets random message sizes and counts within category ranges
+   
+   USEFUL COMMANDS:
+   
+   List all topics:
+   kubectl exec -n {{ .Release.Namespace }} -it deployment/{{ .Values.deployment.name }} -- \
+     /opt/kafka/bin/kafka-topics.sh --bootstrap-server {{ .Values.kafka.scram.bootstrapServer }} \
+     --command-config /etc/kafka-config/client.properties --list
+   
+   View init job logs (topic creation):
+   kubectl logs -n {{ .Release.Namespace }} -l job-type=init-topics
+   
+   View producer logs:
+   kubectl logs -n {{ .Release.Namespace }} -l job-type=perftest-producer --all-containers=true
+   
+   View consumer logs:
+   kubectl logs -n {{ .Release.Namespace }} -l job-type=perftest-consumer --all-containers=true
+   
+   Check job status:
+   kubectl get jobs -n {{ .Release.Namespace }} -l app={{ .Values.deployment.labels.app }}
+   
+   Describe specific topic:
+   kubectl exec -n {{ .Release.Namespace }} -it deployment/{{ .Values.deployment.name }} -- \
+     /opt/kafka/bin/kafka-topics.sh --bootstrap-server {{ include "kafka-debug-container.bootstrapServer" . }} \
+     --command-config /etc/kafka-config/client.properties --describe --topic {{ .Values.perfTest.baseTopicName }}-0
+
+{{- else }}
+2. To access the debug container, run:
+   kubectl exec -it -n {{ .Release.Namespace }} deployment/{{ .Values.deployment.name }} -- /bin/bash
+{{- end }}
+
+
+3. Example Kafka commands to run inside the container:
+   Bootstrap Server: {{ .Values.kafka.scram.bootstrapServer }} (SCRAM-SHA-512)
+
+   List topics:
+   /opt/kafka/bin/kafka-topics.sh --bootstrap-server {{ .Values.kafka.scram.bootstrapServer }} --list --command-config /etc/kafka-config/client.properties
+
+   Create a test topic:
+   /opt/kafka/bin/kafka-topics.sh --bootstrap-server {{ .Values.kafka.scram.bootstrapServer }} \
+     --create \
+     --topic "your-test-topic" \
+     --partitions 1 \
+     --replication-factor 1 \
+     --command-config /etc/kafka-config/client.properties
+
+4. Remember to clean up the deployment when finished:
+   helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+{{- if .Values.truststore.enabled }}
+5. Note: Make sure you have created the truststore secret before deploying:
+   oc create secret generic {{ .Values.truststore.secretName }} \
+     --from-file=kafka-truststore.jks=./{{ .Values.truststore.filename }} \
+     -n {{ .Release.Namespace }}
+{{- end }}

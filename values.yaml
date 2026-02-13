@@ -1,0 +1,101 @@
+# Default values for kafka-perf-test. Override with your own to be passed into your templates.
+
+# Target namespace for deployment
+namespace: "kafka-test"
+
+# Kafka configuration
+kafka:
+  # SCRAM authentication
+  scram:
+    enabled: true
+    bootstrapServer: "your-kafka-bootstrap:9093"
+    username: "your-scram-user"
+    password: "your-scram-password"
+  
+  # Security protocol and SASL mechanism
+  security:
+    protocol: "SASL_SSL"
+    saslMechanism: "SCRAM-SHA-512"
+
+# Truststore configuration
+truststore:
+  # Enable automatic truststore creation from file
+  enabled: true
+  # truststore file (for oc create secret)
+  filename: "kafka-truststore.jks"
+  # Truststore password
+  password: "changeit" # !! Plaintext  not for production
+  # Secret name for the truststore
+  secretName: "kafka-truststore"
+
+# Container configuration
+container:
+  # Container image
+  image: "quay.io/strimzi/kafka:latest-kafka-3.9.0"
+  
+  # Resource limits and requests
+  resources:
+    limits:
+      cpu: "800m"
+      memory: "2G"
+    requests:
+      cpu: "400m"
+      memory: "2G"
+  
+  javaHeap: "-Xms512m -Xmx1g"
+  
+  # Sleep duration in seconds (3600 = 1 hour)
+  sleepDuration: "3600"
+
+  # Mode: "debug" (sleep) or "perftest" (run performance test)
+  mode: "perftest"
+
+# Deployment configuration
+deployment:
+  name: "kafka-perf-test"
+  replicas: 8
+  
+  # Labels
+  labels:
+    app: "kafka-perf-test" 
+
+# Performance test configuration (only used when container.mode = "perftest")
+perfTest:
+  # Number of producer and consumer replicas to run simultaneously
+  producerReplicas: 2
+  consumerReplicas: 2
+  
+  # Topic configuration - usecase simulation
+  totalTopics: 5 # 116           # Total topics to create (95 will be idle)
+  activeTopics: 5           # Topics receiving traffic
+  baseTopicName: "perf-test-topic"
+  
+  # All topics use these settings
+  topicPartitions: 6
+  topicReplicationFactor: 3
+  
+  # Topic distribution by size category (21 active topics)
+  # Based on actual production topic distribution
+  topicCategories:
+    large:
+      count: 3               # Topics 0-2
+      messageSize: [10000, 100000]     # 10KB - 100KB per message
+      messagesPerProducer: [100000, 200000]
+      throughput: 500         # msgs/sec - slow throughput for large messages
+    medium:
+      count: 8               # Topics 3-10
+      messageSize: [1000, 30000]       # 1KB - 30KB per message
+      messagesPerProducer: [200000, 500000]
+      throughput: 3000        # msgs/sec - moderate throughput
+    small:
+      count: 10              # Topics 11-20
+      messageSize: [100, 6000]         # 100 bytes - 5KB per message
+      messagesPerProducer: [500000, 2000000]
+      throughput: 6000        # msgs/sec - high throughput for small messages
+  
+  # Legacy settings (kept for backwards compatibility if needed)
+  producer:
+    additionalProps: ""
+  consumer:
+    messages: 100000000 # just make to read all messages with a high number
+    additionalProps: ""

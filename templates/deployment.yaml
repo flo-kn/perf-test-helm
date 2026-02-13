@@ -1,0 +1,75 @@
+{{- if eq .Values.container.mode "debug" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.deployment.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- range $key, $value := .Values.deployment.labels }}
+    {{ $key }}: {{ $value }}
+    {{- end }}
+spec:
+  replicas: {{ .Values.deployment.replicas }}
+  selector:
+    matchLabels:
+      {{- range $key, $value := .Values.deployment.labels }}
+      {{ $key }}: {{ $value }}
+      {{- end }}
+  template:
+    metadata:
+      labels:
+        {{- range $key, $value := .Values.deployment.labels }}
+        {{ $key }}: {{ $value }}
+        {{- end }}
+    spec:
+      volumes:
+        - name: kafka-client-config
+          configMap:
+            name: kafka-client-config
+            defaultMode: 420
+        {{- if .Values.truststore.enabled }}
+        - name: kafka-truststore
+          secret:
+            secretName: {{ .Values.truststore.secretName }}
+            defaultMode: 420
+        {{- end }}
+      containers:
+        - name: {{ .Values.deployment.name }}
+          image: {{ .Values.container.image }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: KAFKA_HEAP_OPTS
+              value:  {{ .Values.container.javaHeap }}
+          command:
+            - sleep
+            - {{ .Values.container.sleepDuration | quote }}
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.container.resources | nindent 12 }}
+          volumeMounts:
+            - name: kafka-client-config
+              readOnly: true
+              mountPath: /etc/kafka-config
+            {{- if .Values.truststore.enabled }}
+            - name: kafka-truststore
+              readOnly: true
+              mountPath: /etc/kafka-config/truststore
+            {{- end }}
+
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst
+      securityContext: {}
+      schedulerName: default-scheduler
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 25%
+      maxSurge: 25%
+  revisionHistoryLimit: 10
+  progressDeadlineSeconds: 600
+{{- end }} 
