@@ -54,6 +54,10 @@ deployment:
 
 # Performance test configuration
 perfTest:
+  # Number of producer and consumer replicas
+  producerReplicas: 2
+  consumerReplicas: 2
+  
   # Topic configuration - small test
   totalTopics: 5
   activeTopics: 5

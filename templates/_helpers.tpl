@@ -46,4 +46,11 @@ Selector labels
 {{- define "kafka-perf-test.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "kafka-perf-test.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+
+{{/*
+Bootstrap server helper
+*/}}
+{{- define "kafka-debug-container.bootstrapServer" -}}
+{{- .Values.kafka.scram.bootstrapServer }}
 {{- end }} 
