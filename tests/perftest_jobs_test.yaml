@@ -1,0 +1,39 @@
+suite: perftest jobs mount kafka client Secret
+templates:
+  - templates/job.yaml
+tests:
+  - it: producer job uses Secret volume
+    documentIndex: 0
+    set:
+      container.mode: perftest
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 1
+    asserts:
+      - isKind:
+          of: Job
+      - equal:
+          path: spec.template.spec.volumes[0].name
+          value: kafka-client-config
+      - equal:
+          path: spec.template.spec.volumes[0].secret.secretName
+          value: kafka-client-config
+      - notExists:
+          path: spec.template.spec.volumes[0].configMap
+
+  - it: consumer job uses Secret volume
+    documentIndex: 1
+    set:
+      container.mode: perftest
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 1
+    asserts:
+      - isKind:
+          of: Job
+      - equal:
+          path: spec.template.spec.volumes[0].name
+          value: kafka-client-config
+      - equal:
+          path: spec.template.spec.volumes[0].secret.secretName
+          value: kafka-client-config
+      - notExists:
+          path: spec.template.spec.volumes[0].configMap

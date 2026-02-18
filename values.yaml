@@ -10,7 +10,7 @@ kafka:
     enabled: true
     bootstrapServer: "your-kafka-bootstrap:9093"
     username: "your-scram-user"
-    password: "your-scram-password"
+    password: "" # Inject at install time: --set kafka.scram.password="$KAFKA_PASSWORD"
   
   # Security protocol and SASL mechanism
   security:
@@ -24,7 +24,7 @@ truststore:
   # truststore file (for oc create secret)
   filename: "kafka-truststore.jks"
   # Truststore password
-  password: "changeit" # !! Plaintext  not for production
+  password: "changeit" # Override at install time: --set truststore.password="$TRUSTSTORE_PASSWORD"
   # Secret name for the truststore
   secretName: "kafka-truststore"
 
@@ -48,12 +48,12 @@ container:
   sleepDuration: "3600"
 
   # Mode: "debug" (sleep) or "perftest" (run performance test)
-  mode: "perftest"
+  mode: "debug"
 
 # Deployment configuration
 deployment:
   name: "kafka-perf-test"
-  replicas: 8
+  replicas: 1
   
   # Labels
   labels:
@@ -62,8 +62,8 @@ deployment:
 # Performance test configuration (only used when container.mode = "perftest")
 perfTest:
   # Number of producer and consumer replicas to run simultaneously
-  producerReplicas: 2
-  consumerReplicas: 2
+  producerReplicas: 1
+  consumerReplicas: 1
   
   # Topic configuration - usecase simulation
   totalTopics: 5 # 116           # Total topics to create (95 will be idle)
@@ -78,23 +78,26 @@ perfTest:
   # Based on actual production topic distribution
   topicCategories:
     large:
-      count: 3               # Topics 0-2
+      count: 0               # Topics 0-2
       messageSize: [10000, 100000]     # 10KB - 100KB per message
       messagesPerProducer: [100000, 200000]
       throughput: 500         # msgs/sec - slow throughput for large messages
     medium:
-      count: 8               # Topics 3-10
+      count: 1               # Topics 3-10
       messageSize: [1000, 30000]       # 1KB - 30KB per message
       messagesPerProducer: [200000, 500000]
       throughput: 3000        # msgs/sec - moderate throughput
     small:
-      count: 10              # Topics 11-20
+      count: 0              # Topics 11-20
       messageSize: [100, 6000]         # 100 bytes - 5KB per message
       messagesPerProducer: [500000, 2000000]
       throughput: 6000        # msgs/sec - high throughput for small messages
   
   # Legacy settings (kept for backwards compatibility if needed)
   producer:
+    acks: "all"
+    lingerMs: 20
+    batchSize: 65536
     additionalProps: ""
   consumer:
     messages: 100000000 # just make to read all messages with a high number

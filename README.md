@@ -9,7 +9,7 @@ This tool serves two purposes:
 1. **Debug Container**: Provides a containerized environment with Kafka CLI tools for troubleshooting connections, testing configurations, and validating authentication mechanisms
 2. **Performance Test**: Runs load tests against Kafka clusters to simulate realistic workloads with multiple topics of varying sizes
 
-> **WARNING**: ⚠️ This setup is intended for **testing and debugging purposes only**. It stores secrets as plain text and does not follow production security best practices. Never use in production environments!
+> **WARNING**: This setup is intended for **testing and debugging purposes only**. Secrets are injected at install time via `--set` and stored as a ConfigMap inside the cluster. For production use, consider using Kubernetes Secrets or an external secret manager.
 
 ## Features
 
@@ -58,11 +58,9 @@ kafka:
     enabled: true
     bootstrapServer: "kafka-broker:9093"
     username: "kafka-user"
-    password: "kafka-password"
 
 truststore:
   enabled: true
-  password: "changeit"
   secretName: "kafka-truststore"
 
 container:
@@ -71,23 +69,31 @@ container:
 
 ### 3. Install the Chart
 
+Always inject secrets via `--set` using environment variables — never hard-code them in files:
+
 For debug mode:
 ```bash
 helm install kafka-debug . -n <namespace> \
-  --set kafka.scram.username=your-user \
-  --set kafka.scram.password=your-password \
-  --set kafka.scram.bootstrapServer=kafka-broker:9093 \
+  -f values-test.yaml \
+  --set kafka.scram.password="$KAFKA_PASSWORD" \
+  --set truststore.password="$TRUSTSTORE_PASSWORD" \
   --set container.mode=debug
 ```
 
 For performance test mode:
 ```bash
 helm install kafka-perf . -n <namespace> \
-  --set kafka.scram.username=your-user \
-  --set kafka.scram.password=your-password \
-  --set kafka.scram.bootstrapServer=kafka-broker:9093 \
+  -f values-test.yaml \
+  --set kafka.scram.password="$KAFKA_PASSWORD" \
+  --set truststore.password="$TRUSTSTORE_PASSWORD" \
   --set container.mode=perftest
 ```
+
+> **Tip:** Export the variables in your shell before running helm:
+> ```bash
+> export KAFKA_PASSWORD="your-scram-password"
+> export TRUSTSTORE_PASSWORD="changeit"
+> ```
 
 ## Usage
 
@@ -163,12 +169,11 @@ kubectl get jobs -n <namespace>
 Key configuration parameters in `values.yaml`:
 
 ```yaml
-# Kafka connection
+# Kafka connection (password injected via --set at install time)
 kafka:
   scram:
     bootstrapServer: "kafka-broker:9093"
     username: "user"
-    password: "pass"
 
 # Performance test settings
 perfTest:
@@ -211,12 +216,12 @@ container:
 Instead of redeploying the Helm chart for each config change, you can create a new client.properties file inside the running container:
 
 ```bash
-cat > /tmp/client.properties << 'EOF'
+cat > /tmp/client.properties << EOF
 security.protocol=SASL_SSL
 sasl.mechanism=SCRAM-SHA-512
-sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username='test-user' password='test-password';
+sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username='$SASL_USERNAME' password='$SASL_PASSWORD';
 ssl.truststore.location=/etc/kafka-config/truststore/kafka-truststore.jks
-ssl.truststore.password=changeit
+ssl.truststore.password=$TRUSTSTORE_PASSWORD
 EOF
 ```
 
@@ -232,10 +237,10 @@ When testing from inside the Kubernetes cluster, you can bypass TLS for faster i
 ```bash
 BOOTSTRAP_SERVER=kafka-broker.kafka-namespace.svc.cluster.local:9092
 
-cat > /tmp/client.properties << 'EOF'
+cat > /tmp/client.properties << EOF
 security.protocol=SASL_PLAINTEXT
 sasl.mechanism=SCRAM-SHA-512
-sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username='user' password='password';
+sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username='$SASL_USERNAME' password='$SASL_PASSWORD';
 EOF
 ```
 
@@ -253,7 +258,7 @@ kubectl delete secret kafka-truststore -n <namespace>
 
 ## Security Considerations
 
-- **Secrets in values.yaml**: For production use, reference Kubernetes secrets instead of plain text
+- **Never commit secrets**: Pass credentials at install time via `--set` using environment variables (see [Install the Chart](#3-install-the-chart)). Override files (`values-test*.yaml`) are git-ignored.
 - **Truststore password**: Should be stored in a secret manager (e.g., HashiCorp Vault)
 - **SCRAM credentials**: Should be rotated regularly
 - **Temporary deployment**: Only deploy for the duration of testing/debugging

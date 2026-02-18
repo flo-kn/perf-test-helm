@@ -24,8 +24,8 @@ spec:
     spec:
       volumes:
         - name: kafka-client-config
-          configMap:
-            name: kafka-client-config
+          secret:
+            secretName: kafka-client-config
             defaultMode: 420
         {{- if .Values.truststore.enabled }}
         - name: kafka-truststore
@@ -41,8 +41,20 @@ spec:
             - name: KAFKA_HEAP_OPTS
               value:  {{ .Values.container.javaHeap }}
           command:
-            - sleep
-            - {{ .Values.container.sleepDuration | quote }}
+            - /bin/bash
+            - -c
+            - |
+              echo "========================================="
+              echo "Kafka Debug Container Started"
+              echo "========================================="
+              echo "Bootstrap Server: {{ include "kafka-debug-container.bootstrapServer" . }}"
+              echo "Security Protocol: {{ .Values.kafka.security.protocol }}"
+              echo "Client Config: /etc/kafka-config/client.properties"
+              echo "Sleep Duration: {{ .Values.container.sleepDuration }} seconds"
+              echo ""
+              echo "Container is in debug mode and will remain idle."
+              echo "Use kubectl exec to run Kafka CLI commands."
+              sleep {{ .Values.container.sleepDuration | quote }}
           ports:
             - containerPort: 8080
               protocol: TCP

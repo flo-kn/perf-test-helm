@@ -25,8 +25,8 @@ spec:
     spec:
       volumes:
         - name: kafka-client-config
-          configMap:
-            name: kafka-client-config
+          secret:
+            secretName: kafka-client-config
             defaultMode: 420
         {{- if .Values.truststore.enabled }}
         - name: kafka-truststore
@@ -44,7 +44,7 @@ spec:
             - |
               # Add random startup delay (0-5 minutes) for realistic load distribution
               RANDOM_DELAY=$((RANDOM % 300))
-              echo "Waiting ${RANDOM_DELAY} seconds before starting (realistic startup simulation)..."
+              echo "Waiting ${RANDOM_DELAY} seconds before starting (realistic kafka client startup simulation)..."
               sleep $RANDOM_DELAY
               
               echo "========================================="
@@ -162,10 +162,14 @@ spec:
               
               /opt/kafka/bin/kafka-producer-perf-test.sh \
                 --topic "$TOPIC_NAME" \
-                --num-records $NUM_RECORDS \
-                --record-size $MSG_SIZE \
-                --throughput $THROUGHPUT \
-                --producer-props bootstrap.servers="$BOOTSTRAP_SERVER" {{ .Values.perfTest.producer.additionalProps }} \
+                --num-records "$NUM_RECORDS" \
+                --record-size "$MSG_SIZE" \
+                --throughput "$THROUGHPUT" \
+                --producer-props \
+                bootstrap.servers="$BOOTSTRAP_SERVER" \
+                acks={{ .Values.perfTest.producer.acks }} \
+                linger.ms={{ .Values.perfTest.producer.lingerMs }} \
+                batch.size={{ .Values.perfTest.producer.batchSize }} \
                 --producer.config /etc/kafka-config/client.properties
               
               echo ""
@@ -223,8 +227,8 @@ spec:
     spec:
       volumes:
         - name: kafka-client-config
-          configMap:
-            name: kafka-client-config
+          secret:
+            secretName: kafka-client-config
             defaultMode: 420
         {{- if .Values.truststore.enabled }}
         - name: kafka-truststore

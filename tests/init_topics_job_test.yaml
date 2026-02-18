@@ -1,0 +1,100 @@
+suite: Init Topics Job
+templates:
+  - templates/init-topics-job.yaml
+values:
+  - ../values.yaml
+tests:
+  - it: should create init-topics job in perftest mode
+    set:
+      container.mode: "perftest"
+    asserts:
+      - isKind:
+          of: Job
+      - equal:
+          path: metadata.name
+          value: kafka-perf-test-init-topics
+
+  - it: should NOT create init-topics job in debug mode
+    set:
+      container.mode: "debug"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should have job-type init-topics label
+    set:
+      container.mode: "perftest"
+    asserts:
+      - equal:
+          path: metadata.labels["job-type"]
+          value: init-topics
+      - equal:
+          path: spec.template.metadata.labels["job-type"]
+          value: init-topics
+
+  - it: should have helm hook-delete-policy annotation
+    set:
+      container.mode: "perftest"
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/hook-delete-policy"]
+          value: hook-succeeded
+
+  - it: should mount kafka-client-config as a secret volume
+    set:
+      container.mode: "perftest"
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: kafka-client-config
+            secret:
+              secretName: kafka-client-config
+              defaultMode: 420
+
+  - it: should mount truststore when enabled
+    set:
+      container.mode: "perftest"
+      truststore.enabled: true
+      truststore.secretName: "my-truststore"
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: kafka-truststore
+            secret:
+              secretName: my-truststore
+              defaultMode: 420
+
+  - it: should NOT mount truststore when disabled
+    set:
+      container.mode: "perftest"
+      truststore.enabled: false
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 1
+
+  - it: should have restartPolicy Never
+    set:
+      container.mode: "perftest"
+    asserts:
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+
+  - it: should have a backoffLimit
+    set:
+      container.mode: "perftest"
+    asserts:
+      - equal:
+          path: spec.backoffLimit
+          value: 3
+
+  - it: should have ttlSecondsAfterFinished for cleanup
+    set:
+      container.mode: "perftest"
+    asserts:
+      - equal:
+          path: spec.ttlSecondsAfterFinished
+          value: 600

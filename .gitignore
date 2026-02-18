@@ -1,0 +1,12 @@
+# Helm packaging
+*.tgz
+
+# Temporary files
+*.tmp
+*.swp
+*~
+
+issues/*
+
+# OS files
+.DS_Store

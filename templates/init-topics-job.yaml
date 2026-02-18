@@ -23,8 +23,8 @@ spec:
     spec:
       volumes:
         - name: kafka-client-config
-          configMap:
-            name: kafka-client-config
+          secret:
+            secretName: kafka-client-config
             defaultMode: 420
         {{- if .Values.truststore.enabled }}
         - name: kafka-truststore

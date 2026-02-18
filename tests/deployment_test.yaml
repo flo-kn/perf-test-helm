@@ -1,0 +1,136 @@
+suite: Deployment resource
+templates:
+  - templates/deployment.yaml
+values:
+  - ../values.yaml
+tests:
+  - it: should create a Deployment in debug mode
+    set:
+      container.mode: "debug"
+      kafka.scram.password: "pw"
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: metadata.name
+          value: kafka-perf-test
+
+  - it: should NOT create a Deployment in perftest mode
+    set:
+      container.mode: "perftest"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should set correct replicas
+    set:
+      container.mode: "debug"
+      deployment.replicas: 3
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 3
+
+  - it: should mount kafka-client-config as a secret volume
+    set:
+      container.mode: "debug"
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: kafka-client-config
+            secret:
+              secretName: kafka-client-config
+              defaultMode: 420
+
+  - it: should mount truststore volume when enabled
+    set:
+      container.mode: "debug"
+      truststore.enabled: true
+      truststore.secretName: "my-truststore-secret"
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: kafka-truststore
+            secret:
+              secretName: my-truststore-secret
+              defaultMode: 420
+
+  - it: should NOT mount truststore volume when disabled
+    set:
+      container.mode: "debug"
+      truststore.enabled: false
+    asserts:
+      - isNotNull:
+          path: spec.template.spec.volumes
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 1
+
+  - it: should set container image
+    set:
+      container.mode: "debug"
+      container.image: "quay.io/strimzi/kafka:custom-tag"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: "quay.io/strimzi/kafka:custom-tag"
+
+  - it: should set resource limits and requests
+    set:
+      container.mode: "debug"
+      container.resources.limits.cpu: "1"
+      container.resources.limits.memory: "4G"
+      container.resources.requests.cpu: "500m"
+      container.resources.requests.memory: "2G"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.cpu
+          value: "1"
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: "4G"
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.cpu
+          value: "500m"
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: "2G"
+
+  - it: should use the sleep command with configured duration
+    set:
+      container.mode: "debug"
+      container.sleepDuration: "7200"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value:
+            - sleep
+            - "7200"
+
+  - it: should set KAFKA_HEAP_OPTS env var
+    set:
+      container.mode: "debug"
+      container.javaHeap: "-Xms1g -Xmx2g"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KAFKA_HEAP_OPTS
+            value: "-Xms1g -Xmx2g"
+
+  - it: should apply custom labels
+    set:
+      container.mode: "debug"
+      deployment.labels.app: "my-app"
+    asserts:
+      - equal:
+          path: metadata.labels.app
+          value: my-app
+      - equal:
+          path: spec.selector.matchLabels.app
+          value: my-app
+      - equal:
+          path: spec.template.metadata.labels.app
+          value: my-app

@@ -1,0 +1,190 @@
+suite: Producer and Consumer Jobs
+templates:
+  - templates/job.yaml
+values:
+  - ../values.yaml
+tests:
+  - it: should NOT create jobs in debug mode
+    set:
+      container.mode: "debug"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should create both producer and consumer jobs in perftest mode
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 2
+      perfTest.consumerReplicas: 2
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: should create only producer job when consumerReplicas is 0
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 2
+      perfTest.consumerReplicas: 0
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Job
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: kafka-perf-test-producer
+        documentIndex: 0
+
+  - it: should create only consumer job when producerReplicas is 0
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 0
+      perfTest.consumerReplicas: 2
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: kafka-perf-test-consumer
+        documentIndex: 0
+
+  - it: producer job should have correct parallelism
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 4
+      perfTest.consumerReplicas: 1
+    asserts:
+      - equal:
+          path: spec.parallelism
+          value: 4
+        documentIndex: 0
+      - equal:
+          path: spec.completions
+          value: 4
+        documentIndex: 0
+
+  - it: consumer job should have correct parallelism
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 6
+    asserts:
+      - equal:
+          path: spec.parallelism
+          value: 6
+        documentIndex: 1
+      - equal:
+          path: spec.completions
+          value: 6
+        documentIndex: 1
+
+  - it: jobs should mount kafka-client-config as a secret volume
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 1
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: kafka-client-config
+            secret:
+              secretName: kafka-client-config
+              defaultMode: 420
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: kafka-client-config
+            secret:
+              secretName: kafka-client-config
+              defaultMode: 420
+        documentIndex: 1
+
+  - it: jobs should have restartPolicy Never
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 1
+    asserts:
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+        documentIndex: 1
+
+  - it: jobs should have ttlSecondsAfterFinished for cleanup
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 1
+    asserts:
+      - isNotNull:
+          path: spec.ttlSecondsAfterFinished
+        documentIndex: 0
+      - isNotNull:
+          path: spec.ttlSecondsAfterFinished
+        documentIndex: 1
+
+  - it: producer job should have job-type label
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 1
+    asserts:
+      - equal:
+          path: metadata.labels["job-type"]
+          value: perftest-producer
+        documentIndex: 0
+      - equal:
+          path: spec.template.metadata.labels["job-type"]
+          value: perftest-producer
+        documentIndex: 0
+
+  - it: consumer job should have job-type label
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 1
+    asserts:
+      - equal:
+          path: metadata.labels["job-type"]
+          value: perftest-consumer
+        documentIndex: 1
+      - equal:
+          path: spec.template.metadata.labels["job-type"]
+          value: perftest-consumer
+        documentIndex: 1
+
+  - it: should mount truststore volume when enabled
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 1
+      truststore.enabled: true
+      truststore.secretName: "custom-truststore"
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: kafka-truststore
+            secret:
+              secretName: custom-truststore
+              defaultMode: 420
+        documentIndex: 0
+
+  - it: should NOT mount truststore volume when disabled
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 1
+      truststore.enabled: false
+    asserts:
+      - lengthEqual:
+          path: spec.template.spec.volumes
+          count: 1
+        documentIndex: 0
