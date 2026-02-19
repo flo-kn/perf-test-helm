@@ -1,7 +1,7 @@
 # Default values for kafka-perf-test. Override with your own to be passed into your templates.
 
 # Target namespace for deployment
-namespace: "kafka-test"
+namespace: "kafka"
 
 # Kafka configuration
 kafka:
@@ -48,7 +48,7 @@ container:
   sleepDuration: "3600"
 
   # Mode: "debug" (sleep) or "perftest" (run performance test)
-  mode: "debug"
+  mode: "perftest"
 
 # Deployment configuration
 deployment:
@@ -95,9 +95,9 @@ perfTest:
   
   # Legacy settings (kept for backwards compatibility if needed)
   producer:
-    acks: "all"
-    lingerMs: 20
-    batchSize: 65536
+    # acks: "all"
+    # lingerMs: 20
+    # batchSize: 65536
     additionalProps: ""
   consumer:
     messages: 100000000 # just make to read all messages with a high number

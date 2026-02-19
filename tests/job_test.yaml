@@ -188,3 +188,41 @@ tests:
           path: spec.template.spec.volumes
           count: 1
         documentIndex: 0
+
+  - it: producer command should include producer props when set
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 0
+      perfTest.producer.acks: "all"
+      perfTest.producer.lingerMs: 20
+      perfTest.producer.batchSize: 65536
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "acks=all"
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "linger\\.ms=20"
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "batch\\.size=65536"
+
+  - it: producer command should omit producer props when unset
+    set:
+      container.mode: "perftest"
+      perfTest.producerReplicas: 1
+      perfTest.consumerReplicas: 0
+      perfTest.producer.acks: ""
+      perfTest.producer.lingerMs: null
+      perfTest.producer.batchSize: null
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "acks="
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "linger\\.ms="
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: "batch\\.size="

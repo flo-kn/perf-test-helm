@@ -167,9 +167,15 @@ spec:
                 --throughput "$THROUGHPUT" \
                 --producer-props \
                 bootstrap.servers="$BOOTSTRAP_SERVER" \
+                {{- if and (ne .Values.perfTest.producer.acks nil) (ne (.Values.perfTest.producer.acks | toString) "") }}
                 acks={{ .Values.perfTest.producer.acks }} \
+                {{- end }}
+                {{- if ne .Values.perfTest.producer.lingerMs nil }}
                 linger.ms={{ .Values.perfTest.producer.lingerMs }} \
+                {{- end }}
+                {{- if ne .Values.perfTest.producer.batchSize nil }}
                 batch.size={{ .Values.perfTest.producer.batchSize }} \
+                {{- end }}
                 --producer.config /etc/kafka-config/client.properties
               
               echo ""

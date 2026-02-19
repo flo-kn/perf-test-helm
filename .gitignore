@@ -10,3 +10,7 @@ issues/*
 
 # OS files
 .DS_Store
+
+
+helm-output.yaml
+rendered.yaml
