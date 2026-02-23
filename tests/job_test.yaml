@@ -198,16 +198,25 @@ tests:
       perfTest.producer.lingerMs: 20
       perfTest.producer.batchSize: 65536
     asserts:
-      - matchRegex:
-          path: spec.template.spec.containers[0].command[2]
-          pattern: "acks=all"
-      - matchRegex:
-          path: spec.template.spec.containers[0].command[2]
-          pattern: "linger\\.ms=20"
-      - matchRegex:
-          path: spec.template.spec.containers[0].command[2]
-          pattern: "batch\\.size=65536"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PRODUCER_ACKS
+            value: "all"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PRODUCER_LINGER_MS
+            value: "20"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: PRODUCER_BATCH_SIZE
+            value: "65536"
 
+  # When producer opts (acks, lingerMs, batchSize) are unset, the template must not
+  # add PRODUCER_ACKS, PRODUCER_LINGER_MS, or PRODUCER_BATCH_SIZE env vars.
+  # We assert exactly 22 env vars = base set only; if those three were added it would be 25.
   - it: producer command should omit producer props when unset
     set:
       container.mode: "perftest"
@@ -217,12 +226,7 @@ tests:
       perfTest.producer.lingerMs: null
       perfTest.producer.batchSize: null
     asserts:
-      - notMatchRegex:
-          path: spec.template.spec.containers[0].command[2]
-          pattern: "acks="
-      - notMatchRegex:
-          path: spec.template.spec.containers[0].command[2]
-          pattern: "linger\\.ms="
-      - notMatchRegex:
-          path: spec.template.spec.containers[0].command[2]
-          pattern: "batch\\.size="
+      - lengthEqual:
+          path: spec.template.spec.containers[0].env
+          count: 22
+        documentIndex: 0
