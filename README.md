@@ -332,7 +332,3 @@ This usually means one of:
    ```bash
    kubectl logs -n <namespace> -l job-type=perftest-producer --tail=50
    ```
-
-## License
-
-This project is intended for internal testing and development purposes.
