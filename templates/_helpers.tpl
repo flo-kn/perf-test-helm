@@ -1,14 +1,14 @@
 {{/*
 Expand the name of the chart.
 */}}
-{{- define "kafka-perf-test.name" -}}
+{{- define "kafka-helm-cooker.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/*
 Create a default fully qualified app name.
 */}}
-{{- define "kafka-perf-test.fullname" -}}
+{{- define "kafka-helm-cooker.fullname" -}}
 {{- if .Values.fullnameOverride }}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
 {{- else }}
@@ -24,16 +24,16 @@ Create a default fully qualified app name.
 {{/*
 Create chart name and version as used by the chart label.
 */}}
-{{- define "kafka-perf-test.chart" -}}
+{{- define "kafka-helm-cooker.chart" -}}
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" }}
 {{- end }}
 
 {{/*
 Common labels
 */}}
-{{- define "kafka-perf-test.labels" -}}
-helm.sh/chart: {{ include "kafka-perf-test.chart" . }}
-{{ include "kafka-perf-test.selectorLabels" . }}
+{{- define "kafka-helm-cooker.labels" -}}
+helm.sh/chart: {{ include "kafka-helm-cooker.chart" . }}
+{{ include "kafka-helm-cooker.selectorLabels" . }}
 {{- if .Chart.AppVersion }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
 {{- end }}
@@ -43,8 +43,8 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{/*
 Selector labels
 */}}
-{{- define "kafka-perf-test.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "kafka-perf-test.name" . }}
+{{- define "kafka-helm-cooker.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "kafka-helm-cooker.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 

@@ -41,150 +41,64 @@ spec:
           command:
             - /bin/bash
             - -c
-            - |
-              # Add random startup delay (0-5 minutes) for realistic load distribution
-              RANDOM_DELAY=$((RANDOM % 300))
-              echo "Waiting ${RANDOM_DELAY} seconds before starting (realistic kafka client startup simulation)..."
-              sleep $RANDOM_DELAY
-              
-              echo "========================================="
-              echo "Kafka Producer Performance Test"
-              echo "Realistic Load Profile - Production Simulation"
-              echo "========================================="
-              
-              # Randomly pick one of the 21 active topics
-              ACTIVE_TOPIC_INDEX=$((RANDOM % {{ .Values.perfTest.activeTopics }}))
-              BASE_TOPIC="{{ .Values.perfTest.baseTopicName }}"
-              TOPIC_NAME="${BASE_TOPIC}-${ACTIVE_TOPIC_INDEX}"
-              BOOTSTRAP_SERVER="{{ include "kafka-debug-container.bootstrapServer" . }}"
-              
-              # Determine category and parameters based on topic index
-              # Large: 0-2, Medium: 3-10, Small: 11-20
-              if [ $ACTIVE_TOPIC_INDEX -lt {{ .Values.perfTest.topicCategories.large.count }} ]; then
-                # Large topic category (0-2)
-                CATEGORY="LARGE"
-                MSG_SIZE_MIN={{ index .Values.perfTest.topicCategories.large.messageSize 0 }}
-                MSG_SIZE_MAX={{ index .Values.perfTest.topicCategories.large.messageSize 1 }}
-                MSG_SIZE_RANGE=$((MSG_SIZE_MAX - MSG_SIZE_MIN))
-                MSG_SIZE=$((MSG_SIZE_MIN + RANDOM % MSG_SIZE_RANGE + 1))
-                
-                # Convert from scientific notation if needed
-                NUM_RECORDS_MIN=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.large.messagesPerProducer 0 }})
-                NUM_RECORDS_MAX=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.large.messagesPerProducer 1 }})
-                NUM_RECORDS_RANGE=$((NUM_RECORDS_MAX - NUM_RECORDS_MIN))
-                # Use smaller random range for large numbers
-                RAND_PERCENT=$((RANDOM % 100))
-                NUM_RECORDS=$((NUM_RECORDS_MIN + NUM_RECORDS_RANGE * RAND_PERCENT / 100))
-                
-                THROUGHPUT={{ .Values.perfTest.topicCategories.large.throughput }}
-              elif [ $ACTIVE_TOPIC_INDEX -lt $(({{ .Values.perfTest.topicCategories.large.count }} + {{ .Values.perfTest.topicCategories.medium.count }})) ]; then
-                # Medium topic category (3-10)
-                CATEGORY="MEDIUM"
-                MSG_SIZE_MIN={{ index .Values.perfTest.topicCategories.medium.messageSize 0 }}
-                MSG_SIZE_MAX={{ index .Values.perfTest.topicCategories.medium.messageSize 1 }}
-                MSG_SIZE_RANGE=$((MSG_SIZE_MAX - MSG_SIZE_MIN))
-                MSG_SIZE=$((MSG_SIZE_MIN + RANDOM % MSG_SIZE_RANGE + 1))
-                
-                # Convert from scientific notation if needed
-                NUM_RECORDS_MIN=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.medium.messagesPerProducer 0 }})
-                NUM_RECORDS_MAX=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.medium.messagesPerProducer 1 }})
-                NUM_RECORDS_RANGE=$((NUM_RECORDS_MAX - NUM_RECORDS_MIN))
-                # Use smaller random range for large numbers
-                RAND_PERCENT=$((RANDOM % 100))
-                NUM_RECORDS=$((NUM_RECORDS_MIN + NUM_RECORDS_RANGE * RAND_PERCENT / 100))
-                
-                THROUGHPUT={{ .Values.perfTest.topicCategories.medium.throughput }}
-              else
-                # Small topic category (11-20)
-                CATEGORY="SMALL"
-                MSG_SIZE_MIN={{ index .Values.perfTest.topicCategories.small.messageSize 0 }}
-                MSG_SIZE_MAX={{ index .Values.perfTest.topicCategories.small.messageSize 1 }}
-                MSG_SIZE_RANGE=$((MSG_SIZE_MAX - MSG_SIZE_MIN))
-                MSG_SIZE=$((MSG_SIZE_MIN + RANDOM % MSG_SIZE_RANGE + 1))
-                
-                # Convert from scientific notation if needed
-                NUM_RECORDS_MIN=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.small.messagesPerProducer 0 }})
-                NUM_RECORDS_MAX=$(printf "%.0f" {{ index .Values.perfTest.topicCategories.small.messagesPerProducer 1 }})
-                NUM_RECORDS_RANGE=$((NUM_RECORDS_MAX - NUM_RECORDS_MIN))
-                # Use smaller random range for large numbers
-                RAND_PERCENT=$((RANDOM % 100))
-                NUM_RECORDS=$((NUM_RECORDS_MIN + NUM_RECORDS_RANGE * RAND_PERCENT / 100))
-                
-                THROUGHPUT={{ .Values.perfTest.topicCategories.small.throughput }}
-              fi
-              
-              # Validate calculations
-              if [ -z "$NUM_RECORDS" ] || [ "$NUM_RECORDS" -le 0 ]; then
-                echo "ERROR: NUM_RECORDS calculation failed: $NUM_RECORDS"
-                echo "MIN=$NUM_RECORDS_MIN, MAX=$NUM_RECORDS_MAX, RANGE=$NUM_RECORDS_RANGE, PERCENT=$RAND_PERCENT"
-                exit 1
-              fi
-              
-              if [ -z "$MSG_SIZE" ] || [ "$MSG_SIZE" -le 0 ]; then
-                echo "ERROR: MSG_SIZE calculation failed: $MSG_SIZE"
-                exit 1
-              fi
-              
-              # Calculate expected duration
-              DURATION_SEC=$((NUM_RECORDS / THROUGHPUT))
-              DURATION_MIN=$((DURATION_SEC / 60))
-              
-              echo "Producer Configuration:"
-              echo "  Topic: $TOPIC_NAME (Index: $ACTIVE_TOPIC_INDEX)"
-              echo "  Category: $CATEGORY"
-              echo "  Message Size: $MSG_SIZE bytes"
-              echo "  Number of Records: $NUM_RECORDS"
-              echo "  Throughput: $THROUGHPUT msgs/sec"
-              echo "  Expected Duration: ~${DURATION_MIN} minutes"
-              echo "  Bootstrap Server: $BOOTSTRAP_SERVER"
-              echo ""
-              
-              # Topic should already exist from init job, but verify
-              echo "Verifying topic exists..."
-              if ! /opt/kafka/bin/kafka-topics.sh \
-                --bootstrap-server "$BOOTSTRAP_SERVER" \
-                --command-config /etc/kafka-config/client.properties \
-                --list | grep -q "^${TOPIC_NAME}$"; then
-                echo "WARNING: Topic $TOPIC_NAME not found! Init job may have failed."
-                echo "Attempting to create topic..."
-                /opt/kafka/bin/kafka-topics.sh \
-                  --bootstrap-server "$BOOTSTRAP_SERVER" \
-                  --command-config /etc/kafka-config/client.properties \
-                  --create \
-                  --topic "$TOPIC_NAME" \
-                  --partitions {{ .Values.perfTest.topicPartitions }} \
-                  --replication-factor {{ .Values.perfTest.topicReplicationFactor }} \
-                  --if-not-exists
-              fi
-              
-              echo "Starting producer test..."
-              echo "========================================="
-              
-              /opt/kafka/bin/kafka-producer-perf-test.sh \
-                --topic "$TOPIC_NAME" \
-                --num-records "$NUM_RECORDS" \
-                --record-size "$MSG_SIZE" \
-                --throughput "$THROUGHPUT" \
-                --producer-props \
-                bootstrap.servers="$BOOTSTRAP_SERVER" \
-                {{- if and (ne .Values.perfTest.producer.acks nil) (ne (.Values.perfTest.producer.acks | toString) "") }}
-                acks={{ .Values.perfTest.producer.acks }} \
-                {{- end }}
-                {{- if ne .Values.perfTest.producer.lingerMs nil }}
-                linger.ms={{ .Values.perfTest.producer.lingerMs }} \
-                {{- end }}
-                {{- if ne .Values.perfTest.producer.batchSize nil }}
-                batch.size={{ .Values.perfTest.producer.batchSize }} \
-                {{- end }}
-                --producer.config /etc/kafka-config/client.properties
-              
-              echo ""
-              echo "========================================="
-              echo "Performance test completed successfully!"
-              echo "Topic: $TOPIC_NAME"
-              echo "Category: $CATEGORY"
-              echo "Records Produced: $NUM_RECORDS"
-              echo "========================================="
+            - {{ .Files.Get "scripts/producer-script.sh" | quote }}
+          env:
+            - name: ACTIVE_TOPICS
+              value: {{ .Values.perfTest.activeTopics | quote }}
+            - name: BASE_TOPIC_NAME
+              value: {{ .Values.perfTest.baseTopicName | quote }}
+            - name: BOOTSTRAP_SERVER_URL
+              value: {{ include "kafka-debug-container.bootstrapServer" . | quote }}
+            - name: LARGE_COUNT
+              value: {{ .Values.perfTest.topicCategories.large.count | quote }}
+            - name: LARGE_MSG_SIZE_MIN
+              value: {{ index .Values.perfTest.topicCategories.large.messageSize 0 | quote }}
+            - name: LARGE_MSG_SIZE_MAX
+              value: {{ index .Values.perfTest.topicCategories.large.messageSize 1 | quote }}
+            - name: LARGE_RECORDS_MIN
+              value: {{ index .Values.perfTest.topicCategories.large.messagesPerProducer 0 | quote }}
+            - name: LARGE_RECORDS_MAX
+              value: {{ index .Values.perfTest.topicCategories.large.messagesPerProducer 1 | quote }}
+            - name: LARGE_THROUGHPUT
+              value: {{ .Values.perfTest.topicCategories.large.throughput | quote }}
+            - name: MEDIUM_COUNT
+              value: {{ .Values.perfTest.topicCategories.medium.count | quote }}
+            - name: MEDIUM_MSG_SIZE_MIN
+              value: {{ index .Values.perfTest.topicCategories.medium.messageSize 0 | quote }}
+            - name: MEDIUM_MSG_SIZE_MAX
+              value: {{ index .Values.perfTest.topicCategories.medium.messageSize 1 | quote }}
+            - name: MEDIUM_RECORDS_MIN
+              value: {{ index .Values.perfTest.topicCategories.medium.messagesPerProducer 0 | quote }}
+            - name: MEDIUM_RECORDS_MAX
+              value: {{ index .Values.perfTest.topicCategories.medium.messagesPerProducer 1 | quote }}
+            - name: MEDIUM_THROUGHPUT
+              value: {{ .Values.perfTest.topicCategories.medium.throughput | quote }}
+            - name: SMALL_MSG_SIZE_MIN
+              value: {{ index .Values.perfTest.topicCategories.small.messageSize 0 | quote }}
+            - name: SMALL_MSG_SIZE_MAX
+              value: {{ index .Values.perfTest.topicCategories.small.messageSize 1 | quote }}
+            - name: SMALL_RECORDS_MIN
+              value: {{ index .Values.perfTest.topicCategories.small.messagesPerProducer 0 | quote }}
+            - name: SMALL_RECORDS_MAX
+              value: {{ index .Values.perfTest.topicCategories.small.messagesPerProducer 1 | quote }}
+            - name: SMALL_THROUGHPUT
+              value: {{ .Values.perfTest.topicCategories.small.throughput | quote }}
+            - name: TOPIC_PARTITIONS
+              value: {{ .Values.perfTest.topicPartitions | quote }}
+            - name: TOPIC_REPLICATION_FACTOR
+              value: {{ .Values.perfTest.topicReplicationFactor | quote }}
+            {{- if and (ne .Values.perfTest.producer.acks nil) (ne (.Values.perfTest.producer.acks | toString) "") }}
+            - name: PRODUCER_ACKS
+              value: {{ .Values.perfTest.producer.acks | quote }}
+            {{- end }}
+            {{- if ne .Values.perfTest.producer.lingerMs nil }}
+            - name: PRODUCER_LINGER_MS
+              value: {{ .Values.perfTest.producer.lingerMs | quote }}
+            {{- end }}
+            {{- if ne .Values.perfTest.producer.batchSize nil }}
+            - name: PRODUCER_BATCH_SIZE
+              value: {{ .Values.perfTest.producer.batchSize | quote }}
+            {{- end }}
           resources:
             {{- toYaml .Values.container.resources | nindent 12 }}
           volumeMounts:
@@ -249,72 +163,22 @@ spec:
           command:
             - /bin/bash
             - -c
-            - |
-              # Add random startup delay (5-10 minutes) to ensure producers create topics first
-              # This prevents UNKNOWN_TOPIC_OR_PARTITION errors from race conditions
-              RANDOM_DELAY=$((300 + RANDOM % 300))
-              echo "Waiting ${RANDOM_DELAY} seconds before starting (consumer delay to allow topic creation)..."
-              sleep $RANDOM_DELAY
-              
-              echo "========================================="
-              echo "Kafka Consumer Performance Test"
-              echo "Realistic Load Profile - Production Simulation"
-              echo "========================================="
-              
-              # Randomly pick one of the 21 active topics (matching producer distribution)
-              ACTIVE_TOPIC_INDEX=$((RANDOM % {{ .Values.perfTest.activeTopics }}))
-              BASE_TOPIC="{{ .Values.perfTest.baseTopicName }}"
-              TOPIC_NAME="${BASE_TOPIC}-${ACTIVE_TOPIC_INDEX}"
-              BOOTSTRAP_SERVER="{{ include "kafka-debug-container.bootstrapServer" . }}"
-              CONSUMER_GROUP="perf-test-consumer-$(hostname)"
-              
-              # Determine category based on topic index (same logic as producer)
-              if [ $ACTIVE_TOPIC_INDEX -lt {{ .Values.perfTest.topicCategories.large.count }} ]; then
-                CATEGORY="LARGE"
-              elif [ $ACTIVE_TOPIC_INDEX -lt $(({{ .Values.perfTest.topicCategories.large.count }} + {{ .Values.perfTest.topicCategories.medium.count }})) ]; then
-                CATEGORY="MEDIUM"
-              else
-                CATEGORY="SMALL"
-              fi
-              
-              echo "Consumer Configuration:"
-              echo "  Topic: $TOPIC_NAME (Index: $ACTIVE_TOPIC_INDEX)"
-              echo "  Category: $CATEGORY"
-              echo "  Consumer Group: $CONSUMER_GROUP (unique per pod)"
-              echo "  Bootstrap Server: $BOOTSTRAP_SERVER"
-              echo ""
-              
-              # Verify topic exists
-              echo "Verifying topic exists..."
-              if ! /opt/kafka/bin/kafka-topics.sh \
-                --bootstrap-server "$BOOTSTRAP_SERVER" \
-                --command-config /etc/kafka-config/client.properties \
-                --list | grep -q "^${TOPIC_NAME}$"; then
-                echo "ERROR: Topic $TOPIC_NAME not found!"
-                echo "Producers may not have started yet, or init job failed."
-                exit 1
-              fi
-              
-              echo "Topic found. Starting consumer test..."
-              echo "Note: Consumer will read all available messages from topic"
-              echo "========================================="
-              
-              # Use timeout to prevent indefinite consumption
-              # Consume for maximum 30 minutes or until all messages are consumed
-              timeout 1800 /opt/kafka/bin/kafka-consumer-perf-test.sh \
-                --topic "$TOPIC_NAME" \
-                --messages {{ .Values.perfTest.consumer.messages }} \
-                --bootstrap-server "$BOOTSTRAP_SERVER" \
-                --group "$CONSUMER_GROUP" \
-                --consumer.config /etc/kafka-config/client.properties \
-                {{ .Values.perfTest.consumer.additionalProps }} || true
-              
-              echo ""
-              echo "========================================="
-              echo "Consumer test completed!"
-              echo "Topic: $TOPIC_NAME"
-              echo "Category: $CATEGORY"
-              echo "========================================="
+            - {{ .Files.Get "scripts/consumer-script.sh" | quote }}
+          env:
+            - name: ACTIVE_TOPICS
+              value: {{ .Values.perfTest.activeTopics | quote }}
+            - name: BASE_TOPIC_NAME
+              value: {{ .Values.perfTest.baseTopicName | quote }}
+            - name: BOOTSTRAP_SERVER_URL
+              value: {{ include "kafka-debug-container.bootstrapServer" . | quote }}
+            - name: LARGE_COUNT
+              value: {{ .Values.perfTest.topicCategories.large.count | quote }}
+            - name: MEDIUM_COUNT
+              value: {{ .Values.perfTest.topicCategories.medium.count | quote }}
+            - name: CONSUMER_MESSAGES
+              value: {{ .Values.perfTest.consumer.messages | quote }}
+            - name: CONSUMER_ADDITIONAL_PROPS
+              value: {{ .Values.perfTest.consumer.additionalProps | default "" | quote }}
           resources:
             {{- toYaml .Values.container.resources | nindent 12 }}
           volumeMounts:

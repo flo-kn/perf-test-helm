@@ -1,0 +1,25 @@
+# Development files
+.git/
+.gitignore
+.github/
+issues/
+scripts/
+*.md
+helm-output.yaml
+rendered.yaml
+
+# Environment-specific values
+values-test.yaml
+values-*.local.yaml
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+
+# Unit tests (not part of chart runtime)
+tests/

@@ -85,8 +85,11 @@
      --replication-factor 1 \
      --command-config /etc/kafka-config/client.properties
 
-4. Remember to clean up the deployment when finished:
+4. To clean up when finished (NOTE: do NOT add "." at the end):
    helm uninstall {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+   If the above fails, verify the release exists:
+   helm list -n {{ .Release.Namespace }}
 
 {{- if .Values.truststore.enabled }}
 5. Note: Make sure you have created the truststore secret before deploying:

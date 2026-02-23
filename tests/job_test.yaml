@@ -33,7 +33,7 @@ tests:
         documentIndex: 0
       - equal:
           path: metadata.name
-          value: kafka-perf-test-producer
+          value: kafka-helm-cooker-producer
         documentIndex: 0
 
   - it: should create only consumer job when producerReplicas is 0
@@ -46,7 +46,7 @@ tests:
           count: 1
       - equal:
           path: metadata.name
-          value: kafka-perf-test-consumer
+          value: kafka-helm-cooker-consumer
         documentIndex: 0
 
   - it: producer job should have correct parallelism
