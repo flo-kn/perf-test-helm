@@ -23,10 +23,10 @@ if [ ! -f "$TRUSTSTORE_PATH" ]; then
 fi
 
 # Create the secret
-oc create secret generic "$SECRET_NAME" \
+kubectl create secret generic "$SECRET_NAME" \
   --from-file=kafka-truststore.jks="$TRUSTSTORE_PATH" \
   -n "$NAMESPACE"
 
 echo "Truststore secret '$SECRET_NAME' created successfully in namespace '$NAMESPACE'"
 echo "You can now deploy the Helm chart with:"
-echo "helm install kafka-perf-test ./kafka-perf-test -n $NAMESPACE" 
+echo "helm install kafka-helm-cooker ./kafka-helm-cooker -n $NAMESPACE" 

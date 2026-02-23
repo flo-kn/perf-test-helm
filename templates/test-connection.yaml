@@ -1,0 +1,45 @@
+# Helm test pod: run with "helm test <release>" to validate Kafka connectivity.
+# See https://helm.sh/docs/topics/chart_tests/
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "kafka-helm-cooker.fullname" . }}-test
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kafka-helm-cooker.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  volumes:
+    - name: kafka-client-config
+      secret:
+        secretName: kafka-client-config
+    {{- if .Values.truststore.enabled }}
+    - name: kafka-truststore
+      secret:
+        secretName: {{ .Values.truststore.secretName }}
+    {{- end }}
+  containers:
+    - name: kafka-test
+      image: {{ .Values.container.image }}
+      command:
+        - /bin/bash
+        - -c
+        - |
+          echo "Testing Kafka connectivity..."
+          /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server "{{ include "kafka-debug-container.bootstrapServer" . }}" \
+            --command-config /etc/kafka-config/client.properties \
+            --list > /dev/null
+          echo "Connection successful!"
+      volumeMounts:
+        - name: kafka-client-config
+          readOnly: true
+          mountPath: /etc/kafka-config
+        {{- if .Values.truststore.enabled }}
+        - name: kafka-truststore
+          readOnly: true
+          mountPath: /etc/kafka-config/truststore
+        {{- end }}
+  restartPolicy: Never

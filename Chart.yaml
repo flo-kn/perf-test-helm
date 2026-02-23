@@ -1,5 +1,5 @@
 apiVersion: v2
-name: kafka-perf-test
+name: kafka-helm-cooker
 description: A Helm chart for Kafka performance testing and debugging with SCRAM authentication
 type: application
 version: 0.1.0

@@ -12,7 +12,7 @@ tests:
           of: Job
       - equal:
           path: metadata.name
-          value: kafka-perf-test-init-topics
+          value: kafka-helm-cooker-init-topics
 
   - it: should NOT create init-topics job in debug mode
     set:

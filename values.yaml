@@ -1,4 +1,4 @@
-# Default values for kafka-perf-test. Override with your own to be passed into your templates.
+# Default values for kafka-helm-cooker. Override with your own to be passed into your templates.
 
 # Target namespace for deployment
 namespace: "kafka"
@@ -52,12 +52,12 @@ container:
 
 # Deployment configuration
 deployment:
-  name: "kafka-perf-test"
+  name: "kafka-helm-cooker"
   replicas: 1
   
   # Labels
   labels:
-    app: "kafka-perf-test" 
+    app: "kafka-helm-cooker" 
 
 # Performance test configuration (only used when container.mode = "perftest")
 perfTest:
@@ -95,9 +95,9 @@ perfTest:
   
   # Legacy settings (kept for backwards compatibility if needed)
   producer:
-    # acks: "all"
-    # lingerMs: 20
-    # batchSize: 65536
+    acks: "all"
+    lingerMs: 20
+    batchSize: 65536
     additionalProps: ""
   consumer:
     messages: 100000000 # just make to read all messages with a high number

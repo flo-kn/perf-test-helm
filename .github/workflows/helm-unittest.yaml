@@ -1,0 +1,48 @@
+name: Helm Lint and Test
+
+on:
+  pull_request:
+    paths:
+      - 'Chart.yaml'
+      - 'values.yaml'
+      - 'templates/**'
+      - 'tests/**'
+      - '.helmignore'
+      - '.github/workflows/helm-unittest.yaml'
+
+jobs:
+  helm-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+
+      - name: Helm lint
+        run: helm lint .
+
+      - name: Install helm-unittest plugin
+        run: helm plugin install https://github.com/helm-unittest/helm-unittest.git --verify=false
+
+      - name: Run Helm unit tests
+        run: helm unittest .
+
+      - name: Helm package (clean archive)
+        run: |
+          helm package .
+          chart_archive=$(ls -1 kafka-helm-cooker-*.tgz)
+          echo "Chart archive: $chart_archive"
+          tar -tzf "$chart_archive" | head -50
+          # Ensure no dev artifacts in package (.helmignore)
+          # (templates/tests/ is chart test pods and must stay in package)
+          list=$(tar -tzf "$chart_archive")
+          if echo "$list" | grep -qE '/(scripts/|issues/|\.git/|\.github/)'; then
+            echo "ERROR: Package contains dev files (scripts, issues, .git, .github)"
+            exit 1
+          fi
+          if echo "$list" | grep -v 'templates/tests' | grep -q '/tests/'; then
+            echo "ERROR: Package contains top-level tests/ (unit test files)"
+            exit 1
+          fi
+          echo "Package is clean (no dev artifacts)."

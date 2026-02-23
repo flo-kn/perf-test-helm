@@ -39,86 +39,20 @@ spec:
           command:
             - /bin/bash
             - -c
-            - |
-              echo "========================================="
-              echo "Kafka Topic Initialization Job"
-              echo "========================================="
-              echo "Creating {{ .Values.perfTest.totalTopics }} topics for realistic load simulation"
-              echo "Topics 0-{{ sub .Values.perfTest.activeTopics 1 }}: Will receive traffic"
-              echo "Topics {{ .Values.perfTest.activeTopics }}-{{ sub .Values.perfTest.totalTopics 1 }}: Will remain idle (realistic)"
-              echo ""
-              
-              BOOTSTRAP_SERVER="{{ include "kafka-debug-container.bootstrapServer" . }}"
-              BASE_TOPIC="{{ .Values.perfTest.baseTopicName }}"
-              TOTAL_TOPICS={{ .Values.perfTest.totalTopics }}
-              PARTITIONS={{ .Values.perfTest.topicPartitions }}
-              REPLICATION_FACTOR={{ .Values.perfTest.topicReplicationFactor }}
-              
-              echo "Configuration:"
-              echo "  Bootstrap Server: $BOOTSTRAP_SERVER"
-              echo "  Base Topic Name: $BASE_TOPIC"
-              echo "  Partitions: $PARTITIONS"
-              echo "  Replication Factor: $REPLICATION_FACTOR"
-              echo ""
-              
-              # Create all 116 topics
-              CREATED=0
-              SKIPPED=0
-              FAILED=0
-              
-              for i in $(seq 0 $((TOTAL_TOPICS - 1))); do
-                TOPIC_NAME="${BASE_TOPIC}-${i}"
-                
-                # Check if topic already exists
-                if /opt/kafka/bin/kafka-topics.sh \
-                  --bootstrap-server "$BOOTSTRAP_SERVER" \
-                  --command-config /etc/kafka-config/client.properties \
-                  --list | grep -q "^${TOPIC_NAME}$"; then
-                  
-                  echo "[$((i+1))/$TOTAL_TOPICS] Topic $TOPIC_NAME already exists, skipping..."
-                  SKIPPED=$((SKIPPED + 1))
-                else
-                  echo "[$((i+1))/$TOTAL_TOPICS] Creating topic: $TOPIC_NAME"
-                  
-                  if /opt/kafka/bin/kafka-topics.sh \
-                    --bootstrap-server "$BOOTSTRAP_SERVER" \
-                    --command-config /etc/kafka-config/client.properties \
-                    --create \
-                    --topic "$TOPIC_NAME" \
-                    --partitions $PARTITIONS \
-                    --replication-factor $REPLICATION_FACTOR \
-                    --if-not-exists > /dev/null 2>&1; then
-                    
-                    CREATED=$((CREATED + 1))
-                  else
-                    echo "  ERROR: Failed to create topic $TOPIC_NAME"
-                    FAILED=$((FAILED + 1))
-                  fi
-                fi
-                
-                # Brief pause to avoid overwhelming the broker
-                if [ $((i % 10)) -eq 9 ]; then
-                  sleep 1
-                fi
-              done
-              
-              echo ""
-              echo "========================================="
-              echo "Topic Creation Summary"
-              echo "========================================="
-              echo "Created: $CREATED topics"
-              echo "Skipped (already exist): $SKIPPED topics"
-              echo "Failed: $FAILED topics"
-              echo "Total: $TOTAL_TOPICS topics"
-              echo ""
-              
-              if [ $FAILED -gt 0 ]; then
-                echo "WARNING: Some topics failed to create!"
-                exit 1
-              fi
-              
-              echo "Topic initialization completed successfully!"
-              echo "Performance tests can now begin..."
+            - {{ .Files.Get "scripts/init-topics-script.sh" | quote }}
+          env:
+            - name: BOOTSTRAP_SERVER_URL
+              value: {{ include "kafka-debug-container.bootstrapServer" . | quote }}
+            - name: BASE_TOPIC_NAME
+              value: {{ .Values.perfTest.baseTopicName | quote }}
+            - name: TOTAL_TOPICS
+              value: {{ .Values.perfTest.totalTopics | quote }}
+            - name: ACTIVE_TOPICS
+              value: {{ .Values.perfTest.activeTopics | quote }}
+            - name: TOPIC_PARTITIONS
+              value: {{ .Values.perfTest.topicPartitions | quote }}
+            - name: TOPIC_REPLICATION_FACTOR
+              value: {{ .Values.perfTest.topicReplicationFactor | quote }}
           resources:
             limits:
               cpu: "500m"

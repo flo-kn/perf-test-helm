@@ -13,7 +13,7 @@ tests:
           of: Deployment
       - equal:
           path: metadata.name
-          value: kafka-perf-test
+          value: kafka-helm-cooker
 
   - it: should NOT create a Deployment in perftest mode
     set:
@@ -104,10 +104,14 @@ tests:
       container.sleepDuration: "7200"
     asserts:
       - equal:
-          path: spec.template.spec.containers[0].command
-          value:
-            - sleep
-            - "7200"
+          path: spec.template.spec.containers[0].command[0]
+          value: /bin/bash
+      - equal:
+          path: spec.template.spec.containers[0].command[1]
+          value: -c
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[2]
+          pattern: sleep.*7200
 
   - it: should set KAFKA_HEAP_OPTS env var
     set:

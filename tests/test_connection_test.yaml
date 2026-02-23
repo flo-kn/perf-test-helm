@@ -1,0 +1,47 @@
+suite: Test connection pod (helm test)
+templates:
+  - templates/test-connection.yaml
+values:
+  - ../values.yaml
+tests:
+  - it: should create a test Pod with helm.sh/hook test
+    set:
+      kafka.scram.password: "pw"
+    asserts:
+      - isKind:
+          of: Pod
+      - matchRegex:
+          path: metadata.name
+          pattern: "-test$"
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: test
+      - equal:
+          path: metadata.annotations["helm.sh/hook-delete-policy"]
+          value: before-hook-creation,hook-succeeded
+
+  - it: should use kafka-client-config and list topics command
+    set:
+      kafka.scram.bootstrapServer: "kafka:9093"
+    asserts:
+      - contains:
+          path: spec.volumes
+          content:
+            name: kafka-client-config
+            secret:
+              secretName: kafka-client-config
+      - matchRegex:
+          path: spec.containers[0].command[2]
+          pattern: --list
+
+  - it: should mount truststore when enabled
+    set:
+      truststore.enabled: true
+      truststore.secretName: "my-truststore"
+    asserts:
+      - contains:
+          path: spec.volumes
+          content:
+            name: kafka-truststore
+            secret:
+              secretName: my-truststore
