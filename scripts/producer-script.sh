@@ -4,7 +4,7 @@ set -euo pipefail
 # Add random startup delay (0-5 minutes) for realistic load distribution
 RANDOM_DELAY=$((RANDOM % 300))
 echo "Waiting ${RANDOM_DELAY} seconds before starting (realistic kafka client startup simulation)..."
-sleep $RANDOM_DELAY
+sleep "$RANDOM_DELAY"
 
 echo "========================================="
 echo "Kafka Producer Performance Test"
@@ -18,7 +18,7 @@ BOOTSTRAP_SERVER="$BOOTSTRAP_SERVER_URL"
 
 # Determine category and parameters based on topic index
 # E.g. Large: 0-2, Medium: 3-10, Small: 11-20
-if [ $ACTIVE_TOPIC_INDEX -lt $LARGE_COUNT ]; then
+if [ "$ACTIVE_TOPIC_INDEX" -lt "$LARGE_COUNT" ]; then
   # eg. Large topic category (0-2)
   CATEGORY="LARGE"
   MSG_SIZE_MIN=$LARGE_MSG_SIZE_MIN
@@ -35,7 +35,7 @@ if [ $ACTIVE_TOPIC_INDEX -lt $LARGE_COUNT ]; then
   NUM_RECORDS=$((NUM_RECORDS_MIN + NUM_RECORDS_RANGE * RAND_PERCENT / 100))
 
   THROUGHPUT=$LARGE_THROUGHPUT
-elif [ $ACTIVE_TOPIC_INDEX -lt $((LARGE_COUNT + MEDIUM_COUNT)) ]; then
+elif [ "$ACTIVE_TOPIC_INDEX" -lt $((LARGE_COUNT + MEDIUM_COUNT)) ]; then
   # Medium topic category (3-10)
   CATEGORY="MEDIUM"
   MSG_SIZE_MIN=$MEDIUM_MSG_SIZE_MIN

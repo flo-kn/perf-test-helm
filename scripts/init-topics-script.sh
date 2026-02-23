@@ -66,7 +66,7 @@ echo "Failed: $FAILED topics"
 echo "Total: $TOTAL_TOPICS topics"
 echo ""
 
-if [ $FAILED -gt 0 ]; then
+if [ "$FAILED" -gt 0 ]; then
   echo "WARNING: Some topics failed to create!"
   exit 1
 fi

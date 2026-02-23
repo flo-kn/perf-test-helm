@@ -5,7 +5,7 @@ set -euo pipefail
 # This prevents UNKNOWN_TOPIC_OR_PARTITION errors from race conditions
 RANDOM_DELAY=$((300 + RANDOM % 300))
 echo "Waiting ${RANDOM_DELAY} seconds before starting (consumer delay to allow topic creation)..."
-sleep $RANDOM_DELAY
+sleep "$RANDOM_DELAY"
 
 echo "========================================="
 echo "Kafka Consumer Performance Test"
@@ -19,9 +19,9 @@ BOOTSTRAP_SERVER="$BOOTSTRAP_SERVER_URL"
 CONSUMER_GROUP="perf-test-consumer-$(hostname)"
 
 # Determine category based on topic index (same logic as producer)
-if [ $ACTIVE_TOPIC_INDEX -lt $LARGE_COUNT ]; then
+if [ "$ACTIVE_TOPIC_INDEX" -lt "$LARGE_COUNT" ]; then
   CATEGORY="LARGE"
-elif [ $ACTIVE_TOPIC_INDEX -lt $((LARGE_COUNT + MEDIUM_COUNT)) ]; then
+elif [ "$ACTIVE_TOPIC_INDEX" -lt $((LARGE_COUNT + MEDIUM_COUNT)) ]; then
   CATEGORY="MEDIUM"
 else
   CATEGORY="SMALL"
