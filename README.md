@@ -21,8 +21,6 @@ This tool serves two purposes:
 1. **Debug Container**: Provides a containerized environment with Kafka CLI tools for troubleshooting connections, testing configurations, and validating authentication mechanisms
 2. **Performance Test**: Runs load tests against Kafka clusters to simulate realistic workloads with multiple topics of varying sizes
 
-> **WARNING**: This setup is intended for **testing and debugging purposes only**. Secrets are injected at install time via `--set` and stored as a ConfigMap inside the cluster. For production use, consider using Kubernetes Secrets or an external secret manager.
-
 ## Features
 
 - SCRAM-SHA-512 authentication support
