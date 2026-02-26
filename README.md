@@ -10,10 +10,6 @@ A Kafka Performance Test & Debug Container Helm Chart.
 
 This Helm chart deploys a Kafka performance testing and debugging container with SCRAM-SHA-512 authentication over TLS (SASL_SSL).
 
-## Dependencies:
-- [Shellcheck](https://github.com/koalaman/shellcheck). Install via `brew install shellcheck` 
-- Helm Unittest
-
 ## Overview
 
 This tool serves two purposes:
@@ -35,10 +31,14 @@ This tool serves two purposes:
 
 - Kafka cluster with SCRAM-SHA-512 authentication
 - Valid SCRAM credentials (username and password)
-- SSL truststore file (JKS format) if using TLS
-- Helm 3.x installed
+- A SSL truststore file (JKS format) if using TLS
 - Kubernetes cluster access
-- kubectl or oc CLI tools
+
+## Dependencies:
+- [Shellcheck](https://github.com/koalaman/shellcheck). Install via `brew install shellcheck` 
+- Helm Unittest installed
+- Helm 3.x installed
+- kubectl installed
 
 ## Quick Start
 
