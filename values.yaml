@@ -1,6 +1,4 @@
 # Default values for kafka-helm-cooker. Override with your own to be passed into your templates.
-
-# Target namespace for deployment
 namespace: "kafka"
 
 # Kafka configuration
@@ -28,9 +26,7 @@ truststore:
   # Secret name for the truststore
   secretName: "kafka-truststore"
 
-# Container configuration
 container:
-  # Container image
   image: "quay.io/strimzi/kafka:latest-kafka-3.9.0"
   
   # Resource limits and requests
@@ -50,7 +46,6 @@ container:
   # Mode: "debug" (sleep) or "perftest" (run performance test)
   mode: "perftest"
 
-# Deployment configuration
 deployment:
   name: "kafka-helm-cooker"
   replicas: 1
@@ -66,7 +61,7 @@ perfTest:
   consumerReplicas: 1
   
   # Topic configuration - usecase simulation
-  totalTopics: 5 # 116           # Total topics to create (95 will be idle)
+  totalTopics: 5            # Total topics to create (will be idle)
   activeTopics: 5           # Topics receiving traffic
   baseTopicName: "perf-test-topic"
   
@@ -74,26 +69,25 @@ perfTest:
   topicPartitions: 6
   topicReplicationFactor: 3
   
-  # Topic distribution by size category (21 active topics)
-  # Based on actual production topic distribution
+  # Suggestion for a topic distribution by size category
+  # Configure this according to your expected production topic distribution
   topicCategories:
     large:
-      count: 0               # Topics 0-2
+      count: 0               # number of large topics
       messageSize: [10000, 100000]     # 10KB - 100KB per message
       messagesPerProducer: [100000, 200000]
       throughput: 500         # msgs/sec - slow throughput for large messages
     medium:
-      count: 1               # Topics 3-10
+      count: 1               # number of medium topics
       messageSize: [1000, 30000]       # 1KB - 30KB per message
       messagesPerProducer: [200000, 500000]
       throughput: 3000        # msgs/sec - moderate throughput
     small:
-      count: 0              # Topics 11-20
+      count: 0              # number of small topics
       messageSize: [100, 6000]         # 100 bytes - 5KB per message
       messagesPerProducer: [500000, 2000000]
       throughput: 6000        # msgs/sec - high throughput for small messages
   
-  # Legacy settings (kept for backwards compatibility if needed)
   producer:
     acks: "all"
     lingerMs: 20

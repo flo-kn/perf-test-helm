@@ -7,15 +7,20 @@
 A Kafka Performance Test & Debug Container Helm Chart.
 
 
-
 This Helm chart deploys a Kafka performance testing and debugging container with SCRAM-SHA-512 authentication over TLS (SASL_SSL).
 
 ## Overview
 
-This tool serves two purposes:
+The Helm Cooker serves two purposes:
 
-1. **Debug Container**: Provides a containerized environment with Kafka CLI tools for troubleshooting connections, testing configurations, and validating authentication mechanisms
-2. **Performance Test**: Runs load tests against Kafka clusters to simulate realistic workloads with multiple topics of varying sizes
+1. **Performance Test**: Runs load tests against Kafka clusters to simulate realistic workloads with multiple topics of varying sizes
+2. **Debug Container**: In addition, it provides a containerized environment with Kafka CLI tools for troubleshooting connections, testing configurations, and validating authentication mechanisms
+
+## Motivation
+
+If you just freshly installed and setup communication to your Kafka Cluster with default settings the Kafka Helm Cooker can you help you to define your expected workload (number of Kafka clients, topics, etc) and run it against you cluster to identify configuration or resource bottlenecks.
+While there is already set benchmarking and perf test tools for Kafka such as [OpenMessaging Benchmark (OMB)](https://github.com/openmessaging/openmessaging-benchmark)
+
 
 ## Features
 
