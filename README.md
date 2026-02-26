@@ -19,7 +19,7 @@ The Helm Cooker serves two purposes:
 ## Motivation
 
 If you just freshly installed and setup communication to your Kafka Cluster with default settings the Kafka Helm Cooker can you help you to define your expected workload (number of Kafka clients, topics, etc) and run it against you cluster to identify configuration or resource bottlenecks.
-While there is already set benchmarking and perf test tools for Kafka such as [OpenMessaging Benchmark (OMB)](https://github.com/openmessaging/openmessaging-benchmark)
+No reason to re-invent the wheel, while there is already set benchmarking suites and perf test tools for Kafka such as [OpenMessaging Benchmark (OMB)](https://github.com/openmessaging/openmessaging-benchmark) or Apache JMeter for detailed Client-End-To-End Analysis, this one makes use of the build in `kafka-console-consumer/producer-perf-test` scripts focuses on simple simulation of a client fleet working with the cluster.
 
 
 ## Features
