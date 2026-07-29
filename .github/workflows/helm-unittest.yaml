@@ -1,11 +1,16 @@
 name: Helm Lint and Test
 
+# Runs on pull requests that touch anything affecting the rendered chart.
 on:
   pull_request:
     paths:
       - 'Chart.yaml'
       - 'values.yaml'
       - 'templates/**'
+      # The perf-test Jobs load their container commands out of scripts/ via
+      # `.Files.Get`, so a change to a script *is* a change to the rendered
+      # chart and must run the full suite.
+      - 'scripts/**'
       - 'tests/**'
       - '.helmignore'
       - '.github/workflows/helm-unittest.yaml'
@@ -13,11 +18,12 @@ on:
 jobs:
   helm-validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Helm
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@v5
 
       - name: Helm lint
         run: helm lint .
@@ -28,17 +34,28 @@ jobs:
       - name: Run Helm unit tests
         run: helm unittest .
 
+      # Cheap guard against template errors that only surface in a
+      # non-default configuration.
+      - name: Helm template render validation
+        run: |
+          set -euo pipefail
+          helm template kafka-helm-cooker . >/dev/null
+          helm template kafka-helm-cooker . --set container.mode=debug >/dev/null
+          helm template kafka-helm-cooker . --set truststore.enabled=false >/dev/null
+          echo "All render permutations produced valid manifests."
+
       - name: Helm package (clean archive)
         run: |
+          set -euo pipefail
           helm package .
           chart_archive=$(ls -1 kafka-helm-cooker-*.tgz)
           echo "Chart archive: $chart_archive"
-          tar -tzf "$chart_archive" | head -50
-          # Ensure no dev artifacts in package (.helmignore)
-          # (templates/tests/ is chart test pods and must stay in package)
           list=$(tar -tzf "$chart_archive")
-          if echo "$list" | grep -qE '/(scripts/|issues/|\.git/|\.github/)'; then
-            echo "ERROR: Package contains dev files (scripts, issues, .git, .github)"
+          echo "$list"
+          # Dev artifacts must not be packaged.
+          # (templates/tests/ is the chart's `helm test` hook and must stay in.)
+          if echo "$list" | grep -qE '/(issues/|\.git/|\.github/)'; then
+            echo "ERROR: Package contains dev files (issues, .git, .github)"
             exit 1
           fi
           if echo "$list" | grep -v 'templates/tests' | grep -q '/tests/'; then
