@@ -84,7 +84,9 @@ container:
 
 ### 3. Install the Chart
 
-Always inject secrets via `--set` using environment variables — never hard-code them in files:
+Clone the repo and run helm install with the according params filled in.
+
+Note: It's recommended to inject secrets via `--set` using environment variables instead of hard-coding them in files:
 
 For debug mode:
 ```bash
